@@ -20,6 +20,7 @@ const year = new Date().getFullYear();
           {site.nav.map((n) => <li><a href={n.href}>{n.label}</a></li>)}
           {services.map((s) => <li><a href={s.href}>{s.slug === 'eft' ? 'EFT tapping' : s.name}</a></li>)}
           <li><a href={site.book.href}>Book a first conversation</a></li>
+          <li><a href={site.book.returningHref}>Returning client? Request a session</a></li>
         </ul>
       </nav>
       <div class="f-col">
@@ -27,7 +28,7 @@ const year = new Date().getFullYear();
         <ul class="f-contact">
           <li><Icon name="mail" size={24} /><a href={`mailto:${site.email}`}>{site.email}</a></li>
           <li><Icon name="phone" size={24} /><a href={site.phoneHref}>{site.phone}</a></li>
-          <li><Icon name="pin" size={24} /><span>{site.location}<br /><span class="f-sub">In person &amp; virtual sessions</span></span></li>
+          <li><Icon name="pin" size={24} /><span>{site.location}<br /><span class="f-sub">Reiki in person · EFT &amp; tarot in person or virtual</span></span></li>
         </ul>
         {social.length > 0 && (
           <ul class="f-social">{social.map(([k, v]) => <li><a href={v} rel="noopener" target="_blank" class="cap">{k}</a></li>)}</ul>

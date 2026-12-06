@@ -1,9 +1,10 @@
-import { SERVICES, FORMATS, TOPICS, LIMITS, type InquiryKind } from '../src/lib/inquiry-options.ts';
+import { SERVICES, FORMATS, TOPICS, LIMITS, REQUEST_TYPES, type InquiryKind } from '../src/lib/inquiry-options.ts';
+import { allowedFormats } from '../src/lib/session-facts.ts';
 
 export interface Inquiry {
   kind: InquiryKind;
   name: string; email: string; phone: string;
-  service: keyof typeof SERVICES | ''; format: keyof typeof FORMATS | ''; times: string;
+  service: keyof typeof SERVICES | ''; format: keyof typeof FORMATS | ''; times: string; requestType: keyof typeof REQUEST_TYPES | '';
   topic: keyof typeof TOPICS | ''; message: string;
 }
 export type Validation = { ok: true; data: Inquiry } | { ok: false; errors: Record<string, string> };
@@ -31,6 +32,7 @@ export function validate(raw: unknown): Validation {
   const service = String(r.service ?? '') as keyof typeof SERVICES | '';
   const format = String(r.format ?? '') as keyof typeof FORMATS | '';
   const topic = String(r.topic ?? '') as keyof typeof TOPICS | '';
+  const requestType = String(r.requestType ?? '') as keyof typeof REQUEST_TYPES | '';
 
   if (!name) errors.name = 'Please share your name.';
   if (!email) errors.email = 'Please share your email so Lise can reply.';
@@ -40,11 +42,16 @@ export function validate(raw: unknown): Validation {
   if (r.consent !== true) errors.consent = 'Please tick the box to continue.';
   if (kind === 'book') {
     if (!(service in SERVICES)) errors.service = 'Please choose a service, or “Not sure yet”.';
+    if (!(requestType in REQUEST_TYPES)) errors.requestType = 'Please tell Lise whether you’re new or returning.';
     if (format && !(format in FORMATS)) errors.format = 'Please choose one of the options.';
+    // Format rule (enforced here as well as in the form): Reiki is offered in person only.
+    else if (service === 'reiki' && format === 'virtual') errors.format = 'Reiki is offered in person only, in Windsor, Ontario.';
   } else {
     if (!message) errors.message = 'Please add a few words.';
     if (topic && !(topic in TOPICS)) errors.topic = 'Please choose one of the options.';
   }
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, data: { kind, name, email, phone, service, format: (format || 'either') as Inquiry['format'], times, topic: (topic || 'general') as Inquiry['topic'], message } };
+  // Reiki can only be in person, so "no preference" resolves to in person; EFT / tarot / not-sure keep what the visitor chose.
+  const finalFormat = (kind === 'book' && allowedFormats(service).length === 1 ? 'in-person' : (format || 'either')) as Inquiry['format'];
+  return { ok: true, data: { kind, name, email, phone, service, format: finalFormat, times, requestType: kind === 'book' ? requestType : '', topic: (topic || 'general') as Inquiry['topic'], message } };
 }

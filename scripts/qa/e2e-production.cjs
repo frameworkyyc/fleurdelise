@@ -58,7 +58,7 @@ let ip = 40;
   check('B: Resend stub received exactly 2 emails (Lise + visitor)', sent.length === 2, String(sent.length));
   const [own, ack] = sent;
   check('B: both requests authenticated with the key as a Bearer token and carry distinct idempotency keys', own.auth === 'Bearer re_FAKE_PLACEHOLDER_KEY' && ack.auth === own.auth && own.idem !== ack.idem && /-owner$/.test(own.idem) && /-ack$/.test(ack.idem));
-  check('B: Lise email -> INQUIRY_TO, From = configured sender, Reply-To = visitor', own.body.to[0] === 'lise@example.test' && own.body.from === 'Fleur de Lise Healing <hello@fleurdelisehealing.ca>' && own.body.reply_to === 'jane@example.com' && /Appointment request — Reiki/.test(own.body.subject));
+  check('B: Lise email -> INQUIRY_TO, From = configured sender, Reply-To = visitor', own.body.to[0] === 'lise@example.test' && own.body.from === 'Fleur de Lise Healing <hello@fleurdelisehealing.ca>' && own.body.reply_to === 'jane@example.com' && /First-conversation request — Reiki \(in person\)/.test(own.body.subject));
   check('B: acknowledgement -> visitor, says NOT confirmed, Reply-To = Lise', ack.body.to[0] === 'jane@example.com' && /not yet confirmed/.test(ack.body.subject) && /NOT confirmed yet/.test(ack.body.text) && ack.body.reply_to === 'lise@example.test');
   const leaked = JSON.stringify(sent).includes('FAKE-PROD-SECRET'); check('B: no secret leaks into email content', !leaked);
   await ctx.close();

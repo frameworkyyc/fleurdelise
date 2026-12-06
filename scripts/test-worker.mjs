@@ -10,7 +10,7 @@ import worker from '../worker/index.ts';
 
 const ORIGIN = 'https://staging.example';
 const baseEnv = (o = {}) => ({ ENVIRONMENT: 'staging', EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 're_SECRET_KEY_123', MAIL_FROM: 'Fleur de Lise Healing <hello@verified.example>', INQUIRY_TO: 'lise@example.com', TURNSTILE_SECRET_KEY: 'real-secret-xyz', ASSETS: { fetch: async () => new Response('asset') }, ...o });
-const book = (o = {}) => ({ kind: 'book', name: 'Jane Doe', email: 'jane@example.com', phone: '226-555-0100', service: 'reiki', format: 'virtual', times: 'Weekday mornings', message: 'Hello — first time.', consent: true, token: 'good', hp: '', ...o });
+const book = (o = {}) => ({ kind: 'book', name: 'Jane Doe', email: 'jane@example.com', phone: '226-555-0100', requestType: 'new', service: 'eft', format: 'virtual', times: 'Tuesday evening', message: 'Hello — first time.', consent: true, token: 'good', hp: '', ...o });
 const contact = (o = {}) => ({ kind: 'contact', name: 'Sam', email: 'sam@example.com', topic: 'general', message: 'A question', consent: true, token: 'good', hp: '', ...o });
 const req = (body, { origin = ORIGIN, method = 'POST', headers = {}, raw } = {}) => new Request(`${ORIGIN}/api/inquiry`, { method, headers: { 'Content-Type': 'application/json', ...(origin ? { Origin: origin } : {}), 'CF-Connecting-IP': '203.0.113.7', ...headers }, body: method === 'GET' ? undefined : raw ?? JSON.stringify(body) });
 /** fake network: Turnstile + Resend */
@@ -36,7 +36,7 @@ test('validation: accepts a good booking and a good contact message', () => {
 test('validation: collects clear field errors', () => {
   const v = validate({ kind: 'book', name: '', email: 'nope', service: 'x', consent: false });
   assert.equal(v.ok, false);
-  assert.deepEqual(Object.keys(v.errors).sort(), ['consent', 'email', 'name', 'service']);
+  assert.deepEqual(Object.keys(v.errors).sort(), ['consent', 'email', 'name', 'requestType', 'service']);
   assert.equal(validate(contact({ message: '' })).errors.message, 'Please add a few words.');
   assert.equal(validate({ kind: 'zzz' }).ok, false);
   assert.equal(validate(null).ok, false);
@@ -109,8 +109,8 @@ test('success (live provider): Lise gets the request with Reply-To=visitor; visi
   const mails = f.calls.filter((c) => c.url.includes('resend')).map((c) => ({ h: c.init.headers, b: JSON.parse(c.init.body) }));
   assert.equal(mails.length, 2);
   const [owner, ack] = mails;
-  assert.deepEqual(owner.b.to, ['lise@example.com']); assert.equal(owner.b.reply_to, 'jane@example.com'); assert.match(owner.b.subject, /Appointment request — Reiki \(virtual\) — Jane Doe/);
-  assert.match(owner.b.text, /NOT confirmed/); assert.match(owner.b.text, new RegExp(j.ref)); assert.match(owner.b.text, /Weekday mornings/);
+  assert.deepEqual(owner.b.to, ['lise@example.com']); assert.equal(owner.b.reply_to, 'jane@example.com'); assert.match(owner.b.subject, /First-conversation request — Emotional Freedom Technique \(EFT\) \(virtual\) — Jane Doe/);
+  assert.match(owner.b.text, /NOT confirmed/); assert.match(owner.b.text, new RegExp(j.ref)); assert.match(owner.b.text, /Tuesday evening/); assert.match(owner.b.text, /Request type: I’m new — request a first conversation/);
   assert.deepEqual(ack.b.to, ['jane@example.com']); assert.equal(ack.b.reply_to, 'lise@example.com'); assert.match(ack.b.subject, /not yet confirmed/);
   assert.match(ack.b.text, /NOT confirmed yet/); assert.match(ack.b.text, /Nothing is booked until Lise replies/); assert.match(ack.b.text, /Complementary wellness services/);
   assert.equal(owner.h.Authorization, 'Bearer re_SECRET_KEY_123');
@@ -214,4 +214,49 @@ test('health endpoint: reports readiness without leaking secrets', async () => {
   assert.match(t, /"ready":false/); assert.ok(!/re_SECRET|real-secret|lise@example/.test(t));
   const r = await worker.fetch(new Request(`${ORIGIN}/api/health`), PROD()); assert.equal(r.status, 200);
   assert.equal((await worker.fetch(new Request(`${ORIGIN}/api/health`, { method: 'POST' }), PROD())).status, 404);
+});
+
+/* ---------- Lise's edits: request type, Reiki-in-person rule, virtual guide ---------- */
+test('request type is required for bookings and carried through validation', () => {
+  assert.equal(validate(book({ requestType: '' })).ok, false);
+  assert.equal(validate(book({ requestType: 'sometimes' })).errors.requestType.length > 0, true);
+  assert.equal(validate(book({ requestType: 'returning' })).data.requestType, 'returning');
+  assert.equal(validate(contact()).data.requestType, ''); // contact form is unaffected
+});
+test('Reiki is in person only: virtual is rejected; "no preference" resolves to in person; EFT/tarot/not-sure keep their choice', () => {
+  const v = validate(book({ service: 'reiki', format: 'virtual' }));
+  assert.equal(v.ok, false); assert.match(v.errors.format, /in person only/i);
+  assert.equal(validate(book({ service: 'reiki', format: 'either' })).data.format, 'in-person');
+  assert.equal(validate(book({ service: 'reiki', format: 'in-person' })).data.format, 'in-person');
+  assert.equal(validate(book({ service: 'reiki', format: '' })).data.format, 'in-person');
+  for (const s of ['eft', 'tarot']) { assert.equal(validate(book({ service: s, format: 'virtual' })).data.format, 'virtual'); assert.equal(validate(book({ service: s, format: 'either' })).data.format, 'either'); }
+  assert.equal(validate(book({ service: 'unsure', format: 'virtual' })).ok, true);
+});
+test('the handler refuses a virtual Reiki request before verifying Turnstile or sending anything', async () => {
+  const { r, j, f } = await run(book({ service: 'reiki', format: 'virtual' }));
+  assert.equal(r.status, 422); assert.ok(j.errors.format); assert.equal(f.calls.length, 0);
+});
+test('new vs returning: wording in Lise\'s email and the visitor acknowledgement; no booking/payment implied', async () => {
+  const a = await run(book({ requestType: 'new' })); const b = await run(book({ requestType: 'returning', service: 'tarot', format: 'either' }), baseEnv(), net(), { headers: { 'CF-Connecting-IP': '203.0.113.99' } });
+  const mails = (f) => f.calls.filter((c) => c.url.includes('resend')).map((c) => JSON.parse(c.init.body));
+  const [ownA, ackA] = mails(a.f); const [ownB, ackB] = mails(b.f);
+  assert.match(ownA.subject, /^First-conversation request/); assert.match(ownB.subject, /^Session request — Tarot reading/);
+  assert.match(ownB.text, /Request type: I’m returning — request a session/);
+  assert.match(ackA.subject, /first-conversation request — not yet confirmed/); assert.match(ackB.subject, /session request — not yet confirmed/);
+  for (const m of [ackA, ackB]) { assert.match(m.text, /NOT confirmed yet/); assert.match(m.text, /no payment has been taken/); assert.ok(!/deposit|\$\d/i.test(m.text), 'acknowledgements must not quote payment terms'); }
+});
+test('virtual preparation link: only for requests that could be virtual EFT/tarot — never Reiki', async () => {
+  const link = /\/virtual-session/;
+  const virt = await run(book({ service: 'eft', format: 'virtual' }));
+  const ackV = JSON.parse(virt.f.calls.filter((c) => c.url.includes('resend'))[1].init.body); assert.match(ackV.text, link); assert.match(ackV.text, /EFT and tarot only/); assert.ok(ackV.text.includes(ORIGIN + '/virtual-session'));
+  const inPerson = await run(book({ service: 'tarot', format: 'in-person' }), baseEnv(), net(), { headers: { 'CF-Connecting-IP': '203.0.113.31' } });
+  assert.ok(!link.test(JSON.parse(inPerson.f.calls.filter((c) => c.url.includes('resend'))[1].init.body).text));
+  const reiki = await run(book({ service: 'reiki', format: 'either' }), baseEnv(), net(), { headers: { 'CF-Connecting-IP': '203.0.113.32' } });
+  assert.ok(!link.test(JSON.parse(reiki.f.calls.filter((c) => c.url.includes('resend'))[1].init.body).text));
+});
+test('session facts: deposits are 20% of the supplied base prices', async () => {
+  const f = await import('../src/lib/session-facts.ts');
+  assert.deepEqual([f.deposit('reiki'), f.deposit('eft'), f.deposit('tarot')], [15, 13, 14]);
+  assert.deepEqual([f.SESSION_FACTS.reiki.price, f.SESSION_FACTS.eft.price, f.SESSION_FACTS.tarot.price], [75, 65, 70]);
+  assert.deepEqual(f.allowedFormats('reiki'), ['in-person']); assert.deepEqual(f.allowedFormats('eft'), ['in-person', 'virtual']);
 });

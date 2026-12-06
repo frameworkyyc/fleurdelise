@@ -1,4 +1,4 @@
-import { SERVICES, FORMATS, TOPICS } from '../src/lib/inquiry-options.ts';
+import { SERVICES, FORMATS, TOPICS, REQUEST_TYPES, REQUEST_TYPE_SHORT } from '../src/lib/inquiry-options.ts';
 import { BUSINESS } from './config.ts';
 import { oneLine, type Inquiry } from './validate.ts';
 import type { Env } from './types.ts';
@@ -10,7 +10,7 @@ const when = () => new Intl.DateTimeFormat('en-CA', { dateStyle: 'long', timeSty
 
 function rows(d: Inquiry): [string, string][] {
   return d.kind === 'book'
-    ? [['Name', d.name], ['Email', d.email], ['Phone', d.phone], ['Service', d.service ? SERVICES[d.service] : ''], ['Format', FORMATS[d.format as keyof typeof FORMATS] ?? ''], ['Preferred days / times', d.times], ['Message', d.message]]
+    ? [['Name', d.name], ['Email', d.email], ['Phone', d.phone], ['Request type', d.requestType ? REQUEST_TYPES[d.requestType] : ''], ['Service', d.service ? SERVICES[d.service] : ''], ['Format', FORMATS[d.format as keyof typeof FORMATS] ?? ''], ['Preferred days / times (evenings & weekends, Windsor time)', d.times], ['Message', d.message]]
     : [['Name', d.name], ['Email', d.email], ['Phone', d.phone], ['Topic', TOPICS[d.topic as keyof typeof TOPICS] ?? ''], ['Message', d.message]];
 }
 const shown = (d: Inquiry) => rows(d).filter(([, v]) => v);
@@ -20,41 +20,48 @@ const shell = (inner: string) => `<div style="background:#f2e4d9;padding:24px 12
 
 const subjectService = (d: Inquiry) => (d.kind === 'book' ? `${d.service ? SERVICES[d.service] : 'Appointment'}${d.format && d.format !== 'either' ? ` (${FORMATS[d.format as keyof typeof FORMATS].toLowerCase()})` : ''}` : (TOPICS[d.topic as keyof typeof TOPICS] ?? 'Message'));
 
+const typeShort = (d: Inquiry) => (d.requestType ? REQUEST_TYPE_SHORT[d.requestType] : 'Appointment request');
+
 /** Notification to Lise. Reply-To is the visitor, so "Reply" goes straight to them. */
 export function ownerEmail(d: Inquiry, ref: string, env: Env): Mail {
   const book = d.kind === 'book';
-  const intro = book ? 'New appointment request from the website. The visitor has been told it is NOT confirmed until you reply.' : 'New message from the website contact form.';
+  const intro = book ? `New ${typeShort(d).toLowerCase()} from the website. The visitor has been told it is NOT confirmed until you reply, and that no payment is taken through the site.` : 'New message from the website contact form.';
   return {
     to: env.INQUIRY_TO!, from: env.MAIL_FROM!, replyTo: d.email, idempotencyKey: `${ref}-owner`,
-    subject: oneLine(`${book ? 'Appointment request' : 'Website message'} — ${subjectService(d)} — ${d.name}`, 200),
+    subject: oneLine(`${book ? typeShort(d) : 'Website message'} — ${subjectService(d)} — ${d.name}`, 200),
     text: `${intro}\nReference: ${ref}\nReceived: ${when()}\n\n${textRows(d)}\n\n—\nReply to this email to answer ${d.name} directly.`,
-    html: shell(`<p style="margin:0 0 6px;font-size:18px">${book ? 'New appointment request' : 'New website message'}</p><p style="margin:0 0 18px;color:#4c1f31;font-size:14px">${esc(intro)}<br>Reference <strong>${esc(ref)}</strong> · ${esc(when())}</p>${htmlRows(d)}<p style="margin:22px 0 0;color:#4c1f31;font-size:13px">Reply to this email to answer ${esc(d.name)} directly.</p>`),
+    html: shell(`<p style="margin:0 0 6px;font-size:18px">${book ? `New ${esc(typeShort(d).toLowerCase())}` : 'New website message'}</p><p style="margin:0 0 18px;color:#4c1f31;font-size:14px">${esc(intro)}<br>Reference <strong>${esc(ref)}</strong> · ${esc(when())}</p>${htmlRows(d)}<p style="margin:22px 0 0;color:#4c1f31;font-size:13px">Reply to this email to answer ${esc(d.name)} directly.</p>`),
   };
 }
 
 /** Automatic acknowledgement to the visitor. For appointment requests it states plainly that nothing is confirmed. */
-export function ackEmail(d: Inquiry, ref: string, env: Env): Mail {
+export function ackEmail(d: Inquiry, ref: string, env: Env, siteOrigin = ''): Mail {
   const book = d.kind === 'book';
   const reply = env.INQUIRY_REPLY_TO || env.INQUIRY_TO!;
+  const kindWord = d.requestType === 'new' ? 'first-conversation request' : d.requestType === 'returning' ? 'session request' : 'appointment request';
   const lead = book
-    ? 'Thank you for your appointment request.'
+    ? `Thank you for your ${kindWord}.`
     : 'Thank you for your message.';
   const warn = book
-    ? 'Your appointment is NOT confirmed yet. Nothing is booked until Lise replies to confirm a time and format with you.'
+    ? 'Your appointment is NOT confirmed yet. Nothing is booked until Lise replies to confirm a time and format with you, and no payment has been taken.'
     : 'Lise will reply to you when she can.';
+  // Virtual preparation guide: only relevant when a virtual EFT / tarot session is possible (never Reiki, never SIT).
+  const virtualPossible = book && d.service !== 'reiki' && d.format !== 'in-person' && !!siteOrigin;
+  const prep = virtualPossible ? `If we meet virtually (EFT and tarot only), here is how to prepare: ${siteOrigin}/virtual-session` : '';
   const change = book ? 'Need to change or withdraw your request? Reply to this email, or contact Lise directly' : 'Want to add something? Reply to this email, or contact Lise directly';
   const text = [
     `Hello ${d.name},`, '', `${lead} This is an automatic acknowledgement from ${BUSINESS.name}.`, '', warn, '',
     `${book ? 'Your request' : 'Your message'} (reference ${ref}):`, '', textRows(d), '',
     `${change} at ${reply} or ${BUSINESS.phone}.`, '',
+    ...(prep ? [prep, ''] : []),
     'Please keep health details out of email — there is plenty of time to share what feels right in your session.', '',
     'With care,', `${BUSINESS.name}`, BUSINESS.location, '', BUSINESS.disclaimer,
   ].join('\n');
   return {
     to: d.email, from: env.MAIL_FROM!, replyTo: reply, idempotencyKey: `${ref}-ack`,
-    subject: book ? 'We’ve received your appointment request — not yet confirmed' : 'We’ve received your message',
+    subject: book ? `We’ve received your ${kindWord} — not yet confirmed` : 'We’ve received your message',
     text,
-    html: shell(`<p style="margin:0 0 14px;font-size:18px">Hello ${esc(d.name)},</p><p style="margin:0 0 14px;line-height:1.6">${esc(lead)} This is an automatic acknowledgement from ${esc(BUSINESS.name)}.</p><p style="margin:0 0 18px;padding:12px 14px;border-left:3px solid #c9944c;background:#f2e4d9;line-height:1.55"><strong>${esc(warn)}</strong></p><p style="margin:0 0 8px;color:#4c1f31;font-size:14px">${book ? 'Your request' : 'Your message'} · reference <strong>${esc(ref)}</strong></p>${htmlRows(d)}<p style="margin:22px 0 0;line-height:1.6;font-size:14px">${esc(change)} at <a href="mailto:${esc(reply)}" style="color:#4c1f31">${esc(reply)}</a> or ${esc(BUSINESS.phone)}.</p><p style="margin:14px 0 0;line-height:1.6;font-size:14px;color:#4c1f31">Please keep health details out of email — there is plenty of time to share what feels right in your session.</p><p style="margin:22px 0 0;font-size:15px">With care,<br>${esc(BUSINESS.name)}<br><span style="color:#975c2b">${esc(BUSINESS.location)}</span></p><p style="margin:18px 0 0;font-size:12px;color:#4c1f31;opacity:.8">${esc(BUSINESS.disclaimer)}</p>`),
+    html: shell(`<p style="margin:0 0 14px;font-size:18px">Hello ${esc(d.name)},</p><p style="margin:0 0 14px;line-height:1.6">${esc(lead)} This is an automatic acknowledgement from ${esc(BUSINESS.name)}.</p><p style="margin:0 0 18px;padding:12px 14px;border-left:3px solid #c9944c;background:#f2e4d9;line-height:1.55"><strong>${esc(warn)}</strong></p><p style="margin:0 0 8px;color:#4c1f31;font-size:14px">${book ? 'Your request' : 'Your message'} · reference <strong>${esc(ref)}</strong></p>${htmlRows(d)}<p style="margin:22px 0 0;line-height:1.6;font-size:14px">${esc(change)} at <a href="mailto:${esc(reply)}" style="color:#4c1f31">${esc(reply)}</a> or ${esc(BUSINESS.phone)}.</p>${prep ? `<p style="margin:14px 0 0;line-height:1.6;font-size:14px">If we meet virtually (EFT and tarot only), <a href="${esc(siteOrigin)}/virtual-session" style="color:#4c1f31">here is how to prepare</a>.</p>` : ''}<p style="margin:14px 0 0;line-height:1.6;font-size:14px;color:#4c1f31">Please keep health details out of email — there is plenty of time to share what feels right in your session.</p><p style="margin:22px 0 0;font-size:15px">With care,<br>${esc(BUSINESS.name)}<br><span style="color:#975c2b">${esc(BUSINESS.location)}</span></p><p style="margin:18px 0 0;font-size:12px;color:#4c1f31;opacity:.8">${esc(BUSINESS.disclaimer)}</p>`),
   };
 }
 

@@ -66,6 +66,16 @@ for (const f of files) {
   if (path !== '/about' && /\b(singing bowl|sound bath|sound healing|sound therapy|crystal practitioner|crystal singing|pendulum)\b/i.test(text)) fail(`${path}: sound/crystal/pendulum training mentioned outside /about (could imply an offered service)`);
   for (const n of nodes) if (types(n).includes('Person') && /SIT|Subconscious/i.test(JSON.stringify(n.hasCredential || []))) fail(`${path}: Person.hasCredential must not include the upcoming SIT certification`);
 
+  // Session facts (from Lise): Reiki is in person ONLY; the virtual guide covers EFT + tarot only; prices/deposits must match src/lib/session-facts.ts.
+  for (const sent of text.split(/(?<=[.!?])\s+/)) {
+    if (/reiki/i.test(sent) && /virtual/i.test(sent) && !/\b(in person|in-person|not|only|never|no)\b/i.test(sent)) fail(`${path}: sentence may imply virtual Reiki: "${sent.slice(0, 110)}"`);
+  }
+  if (path === '/virtual-session' && /\bSIT\b|Subconscious/i.test(text)) fail(`${path}: the virtual guide must not mention SIT`);
+  if (path === '/virtual-session' && !/Reiki[^.]{0,40}in person only/i.test(text)) fail(`${path}: the guide must state that Reiki is in person only`);
+  for (const mm of text.matchAll(/\$(\d+)(?:\s?CAD)?/g)) if (![75, 65, 70, 15, 13, 14].includes(Number(mm[1]))) fail(`${path}: unexpected dollar amount $${mm[1]} (only Lise's prices and deposits are allowed)`);
+  const np = text.search(/nothing to prepare/i);
+  if (np >= 0 && !/virtual/i.test(text.slice(Math.max(0, np - 160), np + 200))) fail(`${path}: "nothing to prepare" is not qualified for virtual sessions`);
+
   // Images
   for (const img of h.match(/<img\b[^>]*>/g) || []) {
     if (!/\balt(?:=|\s|\/|>)/.test(img)) fail(`${path}: <img> without alt: ${img.slice(0, 80)}`);

@@ -22,7 +22,7 @@ const jsonLd = [
         <ul class="details">
           <li><Icon name="mail" size={32} /><div><h2 class="lbl">Email</h2><a href={`mailto:${site.email}`}>{site.email}</a></div></li>
           <li><Icon name="phone" size={32} /><div><h2 class="lbl">Phone</h2><a href={site.phoneHref}>{site.phone}</a></div></li>
-          <li><Icon name="pin" size={32} /><div><h2 class="lbl">Location</h2><span>{site.location}</span><span class="sub">In person &amp; virtual sessions, depending on the service</span></div></li>
+          <li><Icon name="pin" size={32} /><div><h2 class="lbl">Location</h2><span>{site.location}</span><span class="sub">Reiki in person; EFT and tarot in person or virtual</span></div></li>
           {social.length > 0 && <li><Icon name="heart" size={32} /><div><h2 class="lbl">Follow</h2><span class="soc">{social.map(([k, v]) => <a href={v} rel="noopener" target="_blank" class="cap">{k}</a>)}</span></div></li>}
         </ul>
         <div class="book">

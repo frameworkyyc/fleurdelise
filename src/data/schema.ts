@@ -8,6 +8,7 @@
  */
 import { site, services, sit, completedCredentials } from './site';
 import { serviceContent } from './service-content';
+import { SESSION_FACTS } from '../lib/session-facts';
 
 const id = (frag: string) => `${site.url}/#${frag}`;
 const abs = (p: string) => new URL(p, site.url).href;
@@ -58,12 +59,12 @@ export const breadcrumbSchema = (trail: { name: string; href: string }[]) => ({
 /** Service schema for services that are available now (Reiki / EFT / Tarot). No price/duration until supplied. */
 export function serviceSchema(slug: 'reiki' | 'eft' | 'tarot') {
   const c = serviceContent[slug];
-  const d = c.details;
   return {
     '@context': 'https://schema.org', '@type': 'Service', '@id': abs(`/services/${slug}#service`),
     name: c.name, url: abs(`/services/${slug}`), description: c.metaDescription, serviceType: c.name,
     provider: { '@id': id('business') }, areaServed: city,
-    ...(d?.price ? { offers: { '@type': 'Offer', description: d.price } } : {}),
+    // Lise-supplied base price (src/lib/session-facts.ts). The deposit is not part of the offer — no payment is taken on the site.
+    offers: { '@type': 'Offer', price: String(SESSION_FACTS[slug].price), priceCurrency: 'CAD', url: abs(`/services/${slug}`) },
   };
 }
 

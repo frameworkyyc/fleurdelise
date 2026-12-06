@@ -5,7 +5,8 @@ const { kind } = Astro.props;
 const isBook = kind === 'book';
 // Public Turnstile site key (build-time). Staging/dev default to Cloudflare's always-pass TEST key; production must set PUBLIC_TURNSTILE_SITEKEY.
 const siteKey = (import.meta.env.PUBLIC_TURNSTILE_SITEKEY as string | undefined) || (import.meta.env.PUBLIC_SITE_ENV === 'production' ? '' : '1x00000000000000000000AA');
-import { LIMITS } from '../lib/inquiry-options';
+import { LIMITS, REQUEST_TYPES } from '../lib/inquiry-options';
+import { AVAILABILITY } from '../lib/session-facts';
 ---
 <form class="form" data-inquiry={kind} data-to={site.email} data-phone={site.phone} data-phone-href={site.phoneHref} data-sitekey={siteKey} novalidate>
   <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="hp_x7k2" tabindex="-1" autocomplete="off" data-lpignore="true" data-1p-ignore="true" /></label></div>
@@ -13,8 +14,17 @@ import { LIMITS } from '../lib/inquiry-options';
 
   {isBook && (
     <>
+      <fieldset class="fieldset" data-group="requestType" aria-describedby="requestType-err">
+        <legend class="legend"><span class="n">01</span>Are you new or returning?</legend>
+        <div class="choices cols">
+          <label class="choice"><input type="radio" name="requestType" value="new" checked /><span>{REQUEST_TYPES.new}</span></label>
+          <label class="choice"><input type="radio" name="requestType" value="returning" /><span>{REQUEST_TYPES.returning}</span></label>
+        </div>
+        <p class="error" id="requestType-err" role="alert"></p>
+      </fieldset>
+
       <fieldset class="fieldset" data-group="service" aria-describedby="service-err">
-        <legend class="legend"><span class="n">01</span>Which service interests you?</legend>
+        <legend class="legend"><span class="n">02</span>Which service interests you?</legend>
         <div class="choices">
           <label class="choice"><input type="radio" name="service" value="reiki" /><span>Reiki</span></label>
           <label class="choice"><input type="radio" name="service" value="eft" /><span>Emotional Freedom Technique (EFT)</span></label>
@@ -24,28 +34,31 @@ import { LIMITS } from '../lib/inquiry-options';
         <p class="error" id="service-err" role="alert"></p>
       </fieldset>
 
-      <fieldset class="fieldset">
-        <legend class="legend"><span class="n">02</span>In person or virtual?</legend>
-        <div class="choices cols">
-          <label class="choice"><input type="radio" name="format" value="in-person" /><span>In person</span></label>
-          <label class="choice"><input type="radio" name="format" value="virtual" /><span>Virtual</span></label>
-          <label class="choice"><input type="radio" name="format" value="either" checked /><span>No preference</span></label>
+      <fieldset class="fieldset" data-group="format" aria-describedby="format-hint format-err">
+        <legend class="legend"><span class="n">03</span>In person or virtual?</legend>
+        <div class="choices cols" data-formats>
+          <label class="choice" data-fmt="in-person"><input type="radio" name="format" value="in-person" /><span>In person</span></label>
+          <label class="choice" data-fmt="virtual"><input type="radio" name="format" value="virtual" /><span>Virtual</span></label>
+          <label class="choice" data-fmt="either"><input type="radio" name="format" value="either" checked /><span>No preference</span></label>
         </div>
-        <p class="hint">Which options are available depends on the service — Lise will confirm when she replies.</p>
+        <p class="hint" id="format-hint" data-format-hint>Reiki is offered in person only, in Windsor, Ontario. EFT and tarot readings can be in person or virtual.</p>
+        <p class="error" id="format-err" role="alert"></p>
       </fieldset>
 
       <fieldset class="fieldset">
-        <legend class="legend"><span class="n">03</span>When might suit you?</legend>
+        <legend class="legend"><span class="n">04</span>When might suit you?</legend>
         <div class="field">
+          <p class="avail-note" id="times-note"><strong>{AVAILABILITY}</strong></p>
           <label for="times">Days or times that tend to work <span class="opt">(optional)</span></label>
-          <textarea class="textarea" id="times" name="times" rows="3" maxlength={LIMITS.times} placeholder="e.g. weekday mornings, or Saturdays"></textarea>
+          <textarea class="textarea" id="times" name="times" rows="3" maxlength={LIMITS.times} aria-describedby="times-note" placeholder="e.g. Tuesday evening or Saturday afternoon"></textarea>
+          <p class="hint">This is just a preference — Lise confirms what’s available when she replies.</p>
         </div>
       </fieldset>
     </>
   )}
 
   <fieldset class="fieldset">
-    <legend class="legend">{isBook && <span class="n">04</span>}{isBook ? 'A little about you' : 'Send a message'}</legend>
+    <legend class="legend">{isBook && <span class="n">05</span>}{isBook ? 'A little about you' : 'Send a message'}</legend>
     <div class="grid-2">
       <div class="field">
         <label for="name">Your name</label>
@@ -85,7 +98,7 @@ import { LIMITS } from '../lib/inquiry-options';
   <div class="field">
     <label class="check"><input type="checkbox" name="consent" aria-describedby="consent-err" />
       <span>{isBook
-        ? 'I understand this is an appointment inquiry — nothing is booked until Lise replies to confirm a time.'
+        ? 'I understand this is a request — nothing is booked, and no payment is taken, until Lise replies and we agree a time.'
         : 'I’m happy for Lise to reply to me at the email address above.'}</span></label>
     <p class="error" id="consent-err" role="alert"></p>
   </div>
@@ -104,7 +117,7 @@ import { LIMITS } from '../lib/inquiry-options';
   </div>
 
   <div class="submit-row">
-    <button class="btn btn-plum" type="submit" data-submit>{isBook ? 'Send my inquiry' : 'Send message'}</button>
+    <button class="btn btn-plum" type="submit" data-submit>{isBook ? 'Send my request' : 'Send message'}</button>
     <p class="hint small-print">Trouble sending? Email <a href={`mailto:${site.email}`}>{site.email}</a> or call <a href={site.phoneHref}>{site.phone}</a>. This form is protected by Cloudflare Turnstile (<a href="/privacy">privacy</a>).</p>
   </div>
 </form>
@@ -116,6 +129,7 @@ import { LIMITS } from '../lib/inquiry-options';
   ) : (
     <p>Lise has your message and will reply when she can.</p>
   )}
+  <p class="result-type" data-result-type hidden></p>
   <p data-ack-yes hidden>We’ve emailed an acknowledgement to <strong data-ack-email></strong>. If it doesn’t arrive within a few minutes, please check your spam or junk folder.</p>
   <p data-ack-no hidden>We couldn’t send you an acknowledgement email, but Lise has your {isBook ? 'request' : 'message'}. Please keep your reference number below.</p>
   <p class="result-ref">Reference: <strong data-ref></strong></p>

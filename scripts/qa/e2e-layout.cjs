@@ -20,7 +20,7 @@ const PNG = require(require.resolve('pngjs', { paths: [process.env.QA_DEPS || pr
     await p.goto(B + '/?bloom=off', { waitUntil: 'networkidle' }); await p.waitForTimeout(2500);
     await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 400) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 70)); } scrollTo(0, 0); });
     // --- overflow on every page
-    const pages = ['/', '/about', '/services', '/services/reiki', '/services/eft', '/services/tarot', '/services/sit', '/book', '/contact'];
+    const pages = ['/', '/about', '/services', '/services/reiki', '/services/eft', '/services/tarot', '/services/sit', '/virtual-session', '/book', '/contact'];
     const over = [];
     for (const u of pages) { await p.goto(B + u + (u === '/' ? '?bloom=off' : ''), { waitUntil: 'networkidle' }); if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) over.push(u); }
     check(`${w}px: no horizontal overflow on ${pages.length} pages`, over.length === 0, over.join(','));

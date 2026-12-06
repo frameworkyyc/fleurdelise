@@ -1,0 +1,62 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHero from '../components/PageHero.astro';
+import Button from '../components/Button.astro';
+import Icon from '../components/Icon.astro';
+import { site } from '../data/site';
+import { breadcrumbSchema } from '../data/schema';
+// Virtual sessions are EFT and tarot ONLY. Reiki is in person; SIT is not yet offered — neither is part of this guide (checked by scripts/check-seo.mjs).
+const items = [
+  { t: 'Watch for your Zoom link', d: 'Once a time is agreed, Lise emails you a Zoom link. Check your inbox (and spam folder) and open the link a few minutes early.' },
+  { t: 'Keep your camera on', d: 'Please keep your camera on during your session, so Lise can be present with you.' },
+  { t: 'Choose a quiet, private space', d: 'Pick somewhere you won’t be interrupted and can speak freely. Headphones can help.' },
+  { t: 'Charge your device', d: 'Plug in or charge your phone, tablet or computer beforehand, and test your sound and camera.' },
+  { t: 'Keep a few things within reach', d: 'A glass of water, tissues, and a pen and paper for anything you’d like to remember.' },
+  { t: 'Something grounding, if you like', d: 'If you have a crystal or another small object that feels grounding, you’re welcome to keep it nearby. It’s entirely optional.' },
+];
+const jsonLd = [breadcrumbSchema([{ name: 'Home', href: '/' }, { name: 'Services', href: '/services' }, { name: 'Preparing for your virtual session', href: '/virtual-session' }])];
+---
+<BaseLayout title="Preparing for Your Virtual Session | Fleur de Lise Healing" description="How to prepare for a virtual EFT or tarot session with Lise Pinard-Wolf: your Zoom link, camera, a quiet space and what to keep handy." path="/virtual-session" jsonLd={jsonLd}>
+  <PageHero crumbs={[{ name: 'Home', href: '/' }, { name: 'Services', href: '/services' }, { name: 'Virtual session' }]} eyebrow="Virtual sessions" title="Preparing for your virtual session" lead="A few simple things that help your EFT or tarot session feel calm and unhurried." />
+
+  <section class="section tex-linen on-light" aria-labelledby="prep-h">
+    <div class="wrap">
+      <h2 id="prep-h" class="h2">Before we meet</h2>
+      <ol class="prep">
+        {items.map((it, i) => (
+          <li class="reveal" style={`--d:${i % 3}`}><span class="n serif" aria-hidden="true">{i + 1}</span><div><h3>{it.t}</h3><p>{it.d}</p></div></li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <section class="section tex-midnight on-dark" aria-labelledby="which-h">
+    <div class="wrap which">
+      <div>
+        <p class="eyebrow">Good to know</p>
+        <h2 id="which-h">Which sessions can be virtual?</h2>
+        <p class="lead">Virtual sessions are available for <a href="/services/eft">EFT</a> and <a href="/services/tarot">tarot readings</a>. Reiki is offered in person only, in Windsor, Ontario.</p>
+        <p class="help">If anything goes wrong with your link, call <a href={site.phoneHref}>{site.phone}</a> or email <a href={`mailto:${site.email}`}>{site.email}</a> and Lise will help.</p>
+      </div>
+      <div class="actions">
+        <Button href="/book?service=eft&format=virtual">Request a virtual EFT session</Button>
+        <Button href="/book?service=tarot&format=virtual">Request a virtual tarot reading</Button>
+        <a class="link-arrow" href="/services">All services <Icon name="arrow" size={18} /></a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+<style>
+  .prep { list-style: none; margin: clamp(24px, 4vw, 40px) 0 0; padding: 0; display: grid; gap: 0; max-width: 760px; }
+  .prep li { display: grid; grid-template-columns: 40px 1fr; gap: 14px; padding: 20px 0; border-top: 1px solid rgb(151 92 43 / .35); }
+  .prep li:last-child { border-bottom: 1px solid rgb(151 92 43 / .35); }
+  .n { font-style: italic; font-size: 1.75rem; line-height: 1.1; color: var(--bronze); }
+  .prep h3 { font-family: var(--font-serif); font-style: italic; font-weight: 400; font-size: 1.375rem; line-height: 1.25; color: var(--plum); }
+  .prep p { margin-top: 4px; color: var(--plum-text-soft); }
+  .which { display: grid; gap: 28px; }
+  .which h2 { margin: 10px 0 16px; } .which .lead { color: var(--ivory); } .which .lead a, .which .help a { color: var(--gold); text-underline-offset: 3px; }
+  .help { margin-top: 16px; color: var(--ivory-80); font-size: .9375rem; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
+  @media (max-width: 699px) { .actions :global(.btn) { width: 100%; } }
+  @media (min-width: 900px) { .which { grid-template-columns: 7fr 5fr; gap: 80px; align-items: center; } .actions { flex-direction: column; align-items: flex-start; } }
+</style>

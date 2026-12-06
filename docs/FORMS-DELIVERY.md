@@ -18,6 +18,9 @@ Cloudflare Worker  worker/index.ts  ── only /api/* runs the Worker; everythi
 - **Failure states** (inline, details kept, button re-enabled, notice focused for screen readers): send failed / network down; spam-check unavailable (blocker/offline); verification failed (retry); rate-limited; server-side field errors next to the field. Every failure offers **Email Lise instead** (mailto prefilled), **Copy my message**, and the phone number. The static "Trouble sending? Email … or call …" line is always under the button.
 - Nothing is stored by the site. Logs contain reference ids and status codes only — never names, emails or message text (unit-tested).
 
+## Request type and the Reiki rule (Dec 2026)
+`/api/inquiry` bookings now require `requestType` (`new` = first conversation, `returning` = session). It appears in Lise's email subject/body, the acknowledgement wording and the success/fallback states. The Worker enforces the format rule: **Reiki is in person only** (a virtual Reiki request is rejected with a 422 field error; "no preference" resolves to in person). Acknowledgements include the `/virtual-session` link only when a virtual EFT/tarot session is possible. Shared facts: `src/lib/session-facts.ts`.
+
 ## Files
 `worker/` (index, inquiry, validate, turnstile, email, config, types) · `src/lib/inquiry-options.ts` (shared option lists/limits) · `src/lib/delivery.ts` + `src/scripts/forms.ts` (client) · `src/components/InquiryForm.astro` + `src/styles/forms.css` (UI) · `wrangler.jsonc` (Worker + vars) · `scripts/test-worker.mjs` (unit tests) · `scripts/qa/e2e-forms.cjs` (browser E2E) · `.dev.vars.example`.
 

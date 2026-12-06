@@ -36,8 +36,9 @@ const TS_STUB = `window.turnstile={render:function(el,o){window.__ts={el:el,o:o}
     return { ctx, p, apiCalls, mailtos };
   };
   const fillBook = async (p, o = {}) => {
-    await p.check('input[name=service][value=' + (o.service || 'reiki') + ']', { force: true });
-    await p.check('input[name=format][value=virtual]', { force: true });
+    await p.check('input[name=service][value=' + (o.service || 'eft') + ']', { force: true });
+    await p.check('input[name=format][value=' + (o.format || 'virtual') + ']', { force: true });
+    if (o.type) await p.check('input[name=requestType][value=' + o.type + ']', { force: true });
     await p.fill('#times', 'Weekday mornings'); await p.fill('#name', o.name ?? 'Jane Doe'); await p.fill('#email', o.email ?? 'jane@example.com');
     await p.fill('#phone', o.phone ?? '226-555-0100'); await p.fill('#message', o.message ?? 'Hello & welcome — first time.');
     await p.check('input[name=consent]', { force: true });
@@ -56,7 +57,7 @@ const TS_STUB = `window.turnstile={render:function(el,o){window.__ts={el:el,o:o}
   check('book: acknowledgement + reference + test-mode note shown', /jane@example\.com/.test(res) && /FDL-[A-Z2-9]{6}/.test(res) && /Test mode/.test(res), res.slice(0, 260));
   check('book: no mailto: navigation any more', mailtos.length === 0);
   check('book: exactly one API call', apiCalls.length === 1);
-  const body = JSON.parse(apiCalls[0].postData()); check('book: payload has token and no honeypot content', body.token === 'good' && body.hp === '' && body.service === 'reiki' && body.consent === true);
+  const body = JSON.parse(apiCalls[0].postData()); check('book: payload has token and no honeypot content', body.token === 'good' && body.hp === '' && body.service === 'eft' && body.requestType === 'new' && body.format === 'virtual' && body.consent === true);
   check('book: focus moved to result heading', await p.evaluate(() => document.activeElement.tagName === 'H2'));
   await shot(p, 'book-success-desktop');
   // 'send another'
@@ -81,7 +82,7 @@ const TS_STUB = `window.turnstile={render:function(el,o){window.__ts={el:el,o:o}
   let nt = await noticeText(p);
   check('failure: clear message + fallback options', /couldn’t send your request/i.test(nt) && /Nothing has been lost/i.test(nt) && /Email Lise instead/i.test(nt) && /Call \(226\) 346-7206/i.test(nt), nt.slice(0, 200));
   const href = await p.$eval('[data-fallback-mail]', (a) => a.getAttribute('href')); const u = new URL(href);
-  check('failure: fallback mailto is prefilled for Lise', u.pathname === 'fleurdelisehealing@gmail.com' && /Appointment inquiry — Reiki/.test(u.searchParams.get('subject')) && /Hello & welcome/.test(u.searchParams.get('body')));
+  check('failure: fallback mailto is prefilled for Lise', u.pathname === 'fleurdelisehealing@gmail.com' && /First-conversation request — Emotional Freedom Technique/.test(u.searchParams.get('subject')) && /Request type: I’m new/.test(u.searchParams.get('body')) && /Hello & welcome/.test(u.searchParams.get('body')));
   check('failure: form still visible with values kept and button re-enabled', (await p.inputValue('#message')).includes('Hello') && !(await p.$eval('[data-submit]', (b) => b.disabled)) && !(await p.$eval('form[data-inquiry]', (f) => f.hidden)));
   check('failure: notice is focused (announced to screen readers)', await p.evaluate(() => document.activeElement.hasAttribute('data-notice')));
   await shot(p, 'book-failure-desktop');
@@ -149,7 +150,7 @@ const TS_STUB = `window.turnstile={render:function(el,o){window.__ts={el:el,o:o}
   ({ ctx, p } = await mk()); await p.goto(B + '/book', { waitUntil: 'networkidle' });
   for (let i = 0; i < 8; i++) await p.keyboard.press('Tab');
   const ring = await p.evaluate(() => { const a = document.activeElement; const s = getComputedStyle(a.nextElementSibling); return { name: a.name, w: parseFloat(s.outlineWidth), style: s.outlineStyle, color: s.outlineColor }; });
-  check('a11y: keyboard focus on a choice card has a solid 3px plum outline', ring.name === 'service' && ring.w >= 3 && ring.style === 'solid' && /76, 31, 49/.test(ring.color), JSON.stringify(ring));
+  check('a11y: keyboard focus on a choice card has a solid 3px plum outline', ring.name === 'requestType' && ring.w >= 3 && ring.style === 'solid' && /76, 31, 49/.test(ring.color), JSON.stringify(ring));
   await p.goto(B + '/book', { waitUntil: 'networkidle' }); await p.keyboard.press('Tab'); await p.keyboard.press('Enter');
   check('a11y: skip link moves focus into <main>', await p.evaluate(() => document.activeElement.id === 'main'));
   const crumb = await p.$eval('.crumbs a', (a) => { const r = a.getBoundingClientRect(); return { h: r.height, w: r.width }; });
@@ -171,6 +172,67 @@ const TS_STUB = `window.turnstile={render:function(el,o){window.__ts={el:el,o:o}
     await shot(p, `book-success-${label}`);
     await ctx.close();
   }
+
+  // 13b. Lise's edits: new vs returning, Reiki in person only, presets, availability copy, virtual guide
+  ({ ctx, p, apiCalls } = await mk()); await p.goto(B + '/book', { waitUntil: 'networkidle' });
+  check('book: "new" is the default path and both choices are offered side by side', (await p.$eval('input[name=requestType]:checked', (i) => i.value)) === 'new' && (await p.$$eval('input[name=requestType]', (i) => i.length)) === 2);
+  const typeLabels = await p.$$eval('input[name=requestType]', (is) => is.map((i) => i.closest('label').innerText.trim()));
+  check('book: exact labels "I’m new — request a first conversation" / "I’m returning — request a session"', typeLabels[0] === 'I’m new — request a first conversation' && typeLabels[1] === 'I’m returning — request a session', typeLabels.join(' | '));
+  const order = await p.evaluate(() => { const note = document.getElementById('times-note'); const lab = document.querySelector('label[for=times]'); return { before: !!(note.compareDocumentPosition(lab) & Node.DOCUMENT_POSITION_FOLLOWING), text: note.textContent.trim(), ph: document.getElementById('times').placeholder }; });
+  check('book: "Evenings and weekends only (Windsor local time)" sits above the availability field, with the new placeholder', order.before && order.text === 'Evenings and weekends only (Windsor local time)' && order.ph === 'e.g. Tuesday evening or Saturday afternoon', JSON.stringify(order));
+  // returning path end to end
+  await p.check('input[name=requestType][value=returning]', { force: true }); await fillBook(p, { service: 'tarot', format: 'in-person' });
+  await p.click('[data-submit]'); await p.waitForSelector('.result.is-shown', { timeout: 8000 });
+  const sent2 = JSON.parse(apiCalls[0].postData()); const rtxt = await p.$eval('[data-result]', (r) => r.innerText.replace(/\s+/g, ' '));
+  check('returning: payload + success state carry the request type, no booking or payment implied', sent2.requestType === 'returning' && sent2.service === 'tarot' && /I’m returning — request a session · Tarot reading · In person/.test(rtxt) && /not confirmed yet/i.test(rtxt) && !/payment (received|taken)|\$\d/i.test(rtxt), rtxt.slice(0, 200));
+  await ctx.close();
+  for (const [url, svc, typ, fmt] of [['/book?service=reiki', 'reiki', 'new', 'in-person'], ['/book?service=eft&type=returning&format=virtual', 'eft', 'returning', 'virtual'], ['/book?type=returning', null, 'returning', 'either'], ['/book?service=reiki&format=virtual', 'reiki', 'new', 'in-person']]) {
+    ({ ctx, p } = await mk()); await p.goto(B + url, { waitUntil: 'networkidle' });
+    const st = await p.evaluate(() => ({ svc: document.querySelector('input[name=service]:checked')?.value ?? null, typ: document.querySelector('input[name=requestType]:checked')?.value, fmt: document.querySelector('input[name=format]:checked')?.value }));
+    check(`preselect ${url}`, st.svc === svc && st.typ === typ && st.fmt === fmt, JSON.stringify(st));
+    await ctx.close();
+  }
+  ({ ctx, p } = await mk()); await p.goto(B + '/book?service=reiki', { waitUntil: 'networkidle' });
+  const vis = () => p.$$eval('input[name=format]', (is) => is.filter((i) => !i.closest('label').hidden && !i.disabled).map((i) => i.value));
+  check('Reiki: only "In person" is offered; the hint says Reiki is in person only', JSON.stringify(await vis()) === '["in-person"]' && /Reiki is offered in person only/.test(await p.$eval('[data-format-hint]', (h) => h.textContent)));
+  await p.check('input[name=service][value=eft]', { force: true }); await p.check('input[name=format][value=virtual]', { force: true });
+  check('EFT: in person / virtual / no preference are all available', JSON.stringify(await vis()) === '["in-person","virtual","either"]');
+  await p.check('input[name=service][value=reiki]', { force: true });
+  check('switching to Reiki locks to in person', JSON.stringify(await vis()) === '["in-person"]' && (await p.$eval('input[name=format]:checked', (i) => i.value)) === 'in-person');
+  await p.check('input[name=service][value=tarot]', { force: true });
+  check('switching away restores the options and the visitor\'s earlier choice (virtual)', JSON.stringify(await vis()) === '["in-person","virtual","either"]' && (await p.$eval('input[name=format]:checked', (i) => i.value)) === 'virtual');
+  await p.check('input[name=service][value=unsure]', { force: true });
+  check('"Not sure yet" keeps all options and explains Reiki is in person only', JSON.stringify(await vis()) === '["in-person","virtual","either"]' && /Reiki is offered in person only/.test(await p.$eval('[data-format-hint]', (h) => h.textContent)));
+  // a tampered/direct API call must be refused by the Worker as well
+  const direct = await p.evaluate(async () => { const r = await fetch('/api/inquiry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'book', requestType: 'new', name: 'T', email: 't@example.com', service: 'reiki', format: 'virtual', consent: true, token: 'good' }) }); return { s: r.status, j: await r.json() }; });
+  check('Worker rejects virtual Reiki sent directly to /api/inquiry (422, format error)', direct.s === 422 && !!direct.j.errors?.format, JSON.stringify(direct.j.errors));
+  const noType = await p.evaluate(async () => { const r = await fetch('/api/inquiry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'book', name: 'T', email: 't@example.com', service: 'eft', format: 'virtual', consent: true, token: 'good' }) }); return r.status; });
+  check('Worker requires the request type for bookings (422)', noType === 422);
+  // keyboard: radios behave as a group
+  await p.goto(B + '/book', { waitUntil: 'networkidle' }); await p.focus('input[name=requestType][value=new]'); await p.keyboard.press('ArrowDown');
+  check('keyboard: arrow keys move between "new" and "returning"', (await p.$eval('input[name=requestType]:checked', (i) => i.value)) === 'returning');
+  const headings = await p.$$eval('h1', (h) => h.length); check('book: exactly one <h1>', headings === 1);
+  await ctx.close();
+  // service pages + guide
+  ({ ctx, p } = await mk());
+  const links = {}; for (const u of ['/services/reiki', '/services/eft', '/services/tarot', '/book', '/services']) { await p.goto(B + u, { waitUntil: 'networkidle' }); links[u] = await p.$$eval('a[href="/virtual-session"]', (a) => a.length); }
+  check('virtual guide is linked from EFT, tarot, /book and /services — and NOT from the Reiki page', links['/services/eft'] > 0 && links['/services/tarot'] > 0 && links['/book'] > 0 && links['/services'] > 0 && links['/services/reiki'] === 0, JSON.stringify(links));
+  await p.goto(B + '/virtual-session', { waitUntil: 'networkidle' }); const guide = (await p.$eval('main', (m) => m.innerText)).replace(/\s+/g, ' ');
+  check('virtual guide covers Zoom link, camera, quiet space, charging, water/tissues/pen & paper, optional crystal; EFT and tarot only', ['Zoom link', 'camera on', 'quiet', 'charge', 'water', 'tissues', 'pen and paper', 'crystal'].every((t) => new RegExp(t, 'i').test(guide)) && /Reiki is offered in person only/.test(guide) && !/\bSIT\b|Subconscious/i.test(guide));
+  const priceText = {}; for (const u of ['/services/reiki', '/services/eft', '/services/tarot', '/services']) { await p.goto(B + u, { waitUntil: 'networkidle' }); priceText[u] = (await p.$eval('main', (m) => m.innerText)).replace(/\s+/g, ' '); }
+  check('session details: Reiki $75 · 60 minutes · in person only · $15 deposit', /\$75 CAD/.test(priceText['/services/reiki']) && /60 minutes/.test(priceText['/services/reiki']) && /In person only/.test(priceText['/services/reiki']) && /\$15 CAD \(20% of \$75 CAD\)/.test(priceText['/services/reiki']));
+  check('session details: EFT $65 · 60 minutes · in person or virtual · $13 deposit', /\$65 CAD/.test(priceText['/services/eft']) && /60 minutes/.test(priceText['/services/eft']) && /In person or virtual/.test(priceText['/services/eft']) && /\$13 CAD \(20% of \$65 CAD\)/.test(priceText['/services/eft']));
+  check('session details: Tarot $70 · 40–60 minutes (full hour reserved) · in person or virtual · $14 deposit · "Tarot for the Soul" · no "78 cards"', /\$70 CAD/.test(priceText['/services/tarot']) && /40–60 minutes/.test(priceText['/services/tarot']) && /full hour/i.test(priceText['/services/tarot']) && /\$14 CAD \(20% of \$70 CAD\)/.test(priceText['/services/tarot']) && /Tarot for the Soul/.test(priceText['/services/tarot']) && !/78/.test(priceText['/services/tarot']));
+  check('deposit terms staged: 20%, secure link, non-refundable < 48 hours; no payment taken by the request', /secure link/.test(priceText['/services/eft']) && /non-refundable/.test(priceText['/services/eft']) && /48 hours/.test(priceText['/services/eft']) && /doesn’t involve payment/.test(priceText['/services/eft']));
+  check('/services: heading, explicit lead, per-service expectation + price line', /Find the support that feels right for you\./.test(priceText['/services']) && /Reiki is offered in person in Windsor, Ontario\. EFT and tarot readings are available in person or virtually\./.test(priceText['/services']) && /60 MIN · \$75 CAD · IN PERSON ONLY/i.test(priceText['/services']));
+  await p.goto(B + '/', { waitUntil: 'networkidle' }); const home = (await p.$eval('main', (m) => m.innerText)).replace(/\s+/g, ' ');
+  check('home: tagline kept; Meet Lise reads "Certified Master Usui Reiki Practitioner since 2023 · Tarot since 2003"', /Come as you are\./.test(home) && /Bloom at your own pace\./.test(home) && /Certified Master Usui Reiki Practitioner since 2023\s*·\s*Tarot since 2003/.test(home));
+  await p.goto(B + '/about', { waitUntil: 'networkidle' }); check('about: LGBTQ+ welcome line present in the welcoming-space section', /LGBTQ\+ clients are welcome and affirmed here\./.test((await p.$eval('#wel-h', (h) => h.closest('section').innerText)).replace(/\s+/g, ' ')));
+  await p.goto(B + '/services/eft', { waitUntil: 'networkidle' }); const expEft = (await p.$eval('#ex-h', (h) => h.closest('section').innerText)).replace(/\s+/g, ' ');
+  await p.goto(B + '/services/reiki', { waitUntil: 'networkidle' }); const expR = (await p.$eval('#ex-h', (h) => h.closest('section').innerText)).replace(/\s+/g, ' ');
+  await p.goto(B + '/services/tarot', { waitUntil: 'networkidle' }); const expT = (await p.$eval('#ex-h', (h) => h.closest('section').innerText)).replace(/\s+/g, ' ');
+  check('"what to expect" differs per service (no identical cards) and avoids condition/outcome claims', new Set([expR, expEft, expT]).size === 3 && !/nothing to prepare|phobia|anxiety|cure|treat|heal(s|ing) the|ill\b/i.test(expR + expEft + expT) && /massage table/.test(expR) && /clearing statements/.test(expEft) && /more than one deck/.test(expT));
+  await ctx.close();
 
   // 14. server logs: no PII, mock emails logged as metadata only
   await new Promise((r) => setTimeout(r, 500));

@@ -34,7 +34,7 @@ export const site = {
     { label: 'Services', href: '/services' },
     { label: 'Contact', href: '/contact' },
   ],
-  book: { label: 'Book', href: '/book', cta: 'Book a first conversation' },
+  book: { label: 'Book', href: '/book', cta: 'Book a first conversation', returningHref: '/book?type=returning', returningCta: 'Returning client? Request a session' },
 } as const;
 
 /**

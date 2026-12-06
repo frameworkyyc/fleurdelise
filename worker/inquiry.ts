@@ -109,7 +109,7 @@ export async function handleInquiry(request: Request, env: Env, fetcher: typeof 
   let ack = true;
   try {
     if (qa && d.name === '[test-ack-fail]') throw new DeliveryError('qa-forced-failure');
-    await sendMail(env, ackEmail(d, id, env), fetcher);
+    await sendMail(env, ackEmail(d, id, env, env.ENVIRONMENT === 'production' ? env.PRIMARY_ORIGIN : new URL(request.url).origin), fetcher);
   } catch (e) {
     ack = false; // Lise has the request; only the visitor's copy failed
     log({ ok: true, ref: id, ackFailed: e instanceof DeliveryError ? e.message : 'error' });

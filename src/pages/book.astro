@@ -6,15 +6,18 @@ import Icon from '../components/Icon.astro';
 import { booking } from '../data/booking';
 import { site } from '../data/site';
 import { breadcrumbSchema } from '../data/schema';
+import { SESSION_FACTS, deposit, money, CANCELLATION_HOURS } from '../lib/session-facts';
+const depositLine = `Reiki ${money(deposit('reiki'))}, EFT ${money(deposit('eft'))}, tarot ${money(deposit('tarot'))}`;
 const steps = [
-  { t: 'Send your inquiry', d: 'Tell Lise which service interests you and what might suit you.' },
-  { t: 'Lise replies', d: 'She’ll confirm what’s available and agree a time and format with you.' },
-  { t: 'Come as you are', d: 'Nothing to prepare. Every session begins with a conversation.' },
+  { t: 'Send your request', d: 'Tell Lise whether you’re new or returning, and which service interests you. No payment is taken here.' },
+  { t: 'Lise offers a time', d: 'She’ll reply to confirm what’s available and offer a time — evenings and weekends, Windsor local time.' },
+  { t: 'Deposit for paid sessions', d: `Lise sends a secure link for a 20% deposit (${depositLine}). Payment is separate from this request, and the deposit is non-refundable if you cancel less than ${CANCELLATION_HOURS} hours before your appointment.` },
+  { t: 'Prepare, if you’re meeting virtually', d: 'In person, there’s nothing to bring. For a virtual EFT or tarot session, see how to prepare.', href: '/virtual-session', link: 'Preparing for your virtual session' },
 ];
 const jsonLd = [breadcrumbSchema([{ name: 'Home', href: '/' }, { name: 'Request an appointment', href: '/book' }])];
 ---
-<BaseLayout title="Request a Reiki, EFT or Tarot Appointment | Fleur de Lise" description="Send an appointment inquiry for Reiki, EFT or tarot with Lise Pinard-Wolf in Windsor, Ontario — in person or virtual. Lise will reply to confirm a time." path="/book" jsonLd={jsonLd} bookBar={false}>
-  <PageHero crumbs={[{ name: 'Home', href: '/' }, { name: 'Request an appointment' }]} eyebrow="Book" title="Request an appointment" lead="This is an appointment inquiry. Nothing is booked until Lise replies to confirm a time with you." />
+<BaseLayout title="Request a Reiki, EFT or Tarot Appointment | Fleur de Lise" description="Request a Reiki, EFT or tarot session with Lise Pinard-Wolf in Windsor, Ontario. Reiki is in person; EFT and tarot in person or virtual." path="/book" jsonLd={jsonLd} bookBar={false}>
+  <PageHero crumbs={[{ name: 'Home', href: '/' }, { name: 'Request an appointment' }]} eyebrow="Book" title="Request an appointment" lead="New here, or returning? Send a request and Lise will reply with a time. Nothing is booked, and no payment is taken, until you’ve agreed one." />
 
   <section class="section tex-linen on-light">
     <div class="wrap layout">
@@ -26,7 +29,7 @@ const jsonLd = [breadcrumbSchema([{ name: 'Home', href: '/' }, { name: 'Request 
       <aside class="aside" aria-label="What happens next">
         <h2 class="h2">What happens next</h2>
         <ol class="steps">
-          {steps.map((s, i) => <li><span class="n serif" aria-hidden="true">{i + 1}</span><div><h3>{s.t}</h3><p>{s.d}</p></div></li>)}
+          {steps.map((s, i) => <li><span class="n serif" aria-hidden="true">{i + 1}</span><div><h3>{s.t}</h3><p>{s.d}{s.href && <> <a href={s.href}>{s.link}</a>.</>}</p></div></li>)}
         </ol>
         <div class="direct">
           <h3>Prefer to talk it through?</h3>
@@ -49,4 +52,5 @@ const jsonLd = [breadcrumbSchema([{ name: 'Home', href: '/' }, { name: 'Request 
   .direct p { display: flex; gap: 12px; align-items: center; } .direct :global(svg) { color: var(--gold); flex: none; } .direct a { display: inline-block; padding-block: 10px; text-decoration: none; word-break: break-word; } .direct a:hover { color: var(--gold); }
   .direct .small { display: block; margin-top: 12px; font-family: var(--font-serif); font-style: italic; font-size: .9375rem; color: var(--ivory-60); }
   @media (min-width: 1000px) { .layout { grid-template-columns: 7fr 4fr; gap: 96px; align-items: start; } .aside { position: sticky; top: calc(var(--header-h) + 32px); } }
+.steps p a { color: var(--plum); text-underline-offset: 3px; }
 </style>

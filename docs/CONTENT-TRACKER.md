@@ -34,6 +34,9 @@ Nothing here is rendered to visitors. Sections are built so each item below can 
 ## Production launch inputs needed
 - Lise's confirmed receiving address (`INQUIRY_TO`), reply-to and preferred sender (`MAIL_FROM`); Resend account owner; Turnstile widget — see docs/PRODUCTION-CUTOVER.md.
 
+## Lise's minor edits (Dec 2026) — implemented on staging
+Service prices/durations/formats, "what to expect" per service, "Tarot for the Soul", virtual-session guide (`/virtual-session`, EFT & tarot only), new/returning request paths, evenings-and-weekends availability, LGBTQ+ welcome line, credential line "since 2023". Payment terms are staged copy only — open questions for Lise are listed in docs/BOOKING-DEPOSITS.md. The business-card QR code is in brand-originals/qr/ (not on the site).
+
 ## Decisions pending
 - Inquiry delivery: **built** (Worker + Turnstile + email adapter, mock mode on staging). To go live: Lise confirms the receiving address; choose/activate the email provider and sending domain; set secrets + Turnstile keys — see docs/FORMS-DELIVERY.md. Privacy page should name the provider once chosen.
 - Booking provider (see `src/data/booking.ts` — one-line switch to embed/redirect).

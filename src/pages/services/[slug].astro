@@ -88,8 +88,11 @@ const jsonLd = [c.slug === 'sit' ? sitSchema() : serviceSchema(c.slug), breadcru
           {d?.format && <div><dt>Format</dt><dd>{d.format}</dd></div>}
           {d?.duration && <div><dt>Duration</dt><dd>{d.duration}</dd></div>}
           {d?.price && <div><dt>Investment</dt><dd>{d.price}</dd></div>}
+          {d?.deposit && <div><dt>Deposit</dt><dd>{d.deposit}</dd></div>}
           {d?.availability && <div><dt>Availability</dt><dd>{d.availability}</dd></div>}
         </dl>
+        <p class="pay-note">Sending a request doesn’t involve payment — nothing is booked or charged until you and Lise have agreed a time.</p>
+        {c.virtualGuide && <p class="guide-link"><a class="link-arrow" href="/virtual-session">Preparing for your virtual session <Icon name="arrow" size={18} /></a></p>}
       </div>
     </section>
   )}
@@ -99,6 +102,7 @@ const jsonLd = [c.slug === 'sit' ? sitSchema() : serviceSchema(c.slug), breadcru
       <h2 id="cta-h" class="display">{c.upcoming ? 'Be among the first to hear.' : 'When you’re ready.'}</h2>
       <p class="lead">{c.upcoming ? 'Send a note and I’ll let you know when SIT sessions open.' : 'Send an appointment inquiry — there’s no commitment, and Lise will reply to confirm a time.'}</p>
       <Button href={cta.href}>{cta.label}</Button>
+      {!c.upcoming && <p class="returning"><a href={`/book?service=${c.slug}&type=returning`}>Returning client? Request a session</a></p>}
       <p class="fine">{site.disclaimer}</p>
     </div>
   </section>
@@ -140,6 +144,10 @@ const jsonLd = [c.slug === 'sit' ? sitSchema() : serviceSchema(c.slug), breadcru
   .dl { display: grid; gap: 0; margin-top: 40px; max-width: 640px; } .dl div { display: grid; grid-template-columns: 9rem 1fr; gap: 16px; padding: 18px 0; border-top: 1px solid rgb(151 92 43 / .35); }
   .dl dt { font-size: .75rem; letter-spacing: .2em; text-transform: uppercase; font-weight: 500; color: var(--bronze-text); padding-top: 4px; } .dl dd { margin: 0; }
   .cta .center { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 24px; } .cta .lead { color: var(--ivory-80); max-width: 46ch; margin-bottom: 8px; }
+  .dl dd { color: var(--plum); }
+  @media (max-width: 559px) { .dl div { grid-template-columns: 1fr; gap: 4px; padding: 14px 0; } .dl dt { padding-top: 0; } }
+  .pay-note { margin-top: 20px; max-width: 60ch; font-size: .9375rem; color: var(--plum-text-soft); } .guide-link { margin-top: 18px; }
+  .returning { margin: -4px 0 0; font-size: .9375rem; } .returning a { color: var(--ivory); text-underline-offset: 4px; display: inline-block; padding-block: 12px; }
   .fine { font-family: var(--font-serif); font-style: italic; font-size: .9375rem; color: var(--ivory-60); max-width: 50ch; margin-top: 12px; }
   .more { display: grid; gap: 12px; margin-top: 32px; max-width: 720px; }
   .more a { display: flex; align-items: center; gap: 20px; padding: 22px 24px; min-height: 64px; border: 1px solid rgb(151 92 43 / .4); text-decoration: none; transition: background-color .4s var(--ease), border-color .4s, transform .4s var(--ease); }

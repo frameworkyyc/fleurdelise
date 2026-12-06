@@ -20,6 +20,8 @@ if (form) {
   // Pre-select from links such as /book?service=reiki or /contact?interest=sit
   const svc = q.get('service');
   if (svc) form.querySelector<HTMLInputElement>(`input[name="service"][value="${CSS.escape(svc)}"]`)?.click();
+  const rtype = q.get('type');
+  if (rtype) form.querySelector<HTMLInputElement>(`input[name="requestType"][value="${CSS.escape(rtype)}"]`)?.click();
   if (q.get('interest') === 'sit') {
     const topic = form.querySelector<HTMLSelectElement>('select[name="topic"]');
     if (topic) topic.value = 'sit';
@@ -27,10 +29,31 @@ if (form) {
     if (msg && !msg.value) msg.value = 'I’d love to hear when Subconscious Imprinting Technique (SIT) sessions open.';
   }
 
+  const pf = q.get('format'); // e.g. /book?service=eft&format=virtual (ignored if the service doesn't allow it)
   const val = (n: string) => (form.elements.namedItem(n) as HTMLInputElement | null)?.value.trim() ?? '';
   const radio = (n: string) => form.querySelector<HTMLInputElement>(`input[name="${n}"]:checked`);
   const label = (el: HTMLInputElement | null) => el?.closest('label')?.querySelector('span')?.textContent?.trim() ?? '';
   const errBox = (id: string) => document.getElementById(id);
+
+  /* ---------- format rule: Reiki is in person only (the Worker enforces it too) ---------- */
+  const fmtInputs = [...form.querySelectorAll<HTMLInputElement>('input[name="format"]')];
+  const fmtHint = form.querySelector<HTMLElement>('[data-format-hint]');
+  let formatForced = false, rememberedFormat = 'either';
+  const syncFormats = () => {
+    if (!fmtInputs.length) return;
+    const svc = radio('service')?.value ?? '';
+    const reiki = svc === 'reiki';
+    if (reiki && !formatForced) { rememberedFormat = radio('format')?.value ?? 'either'; formatForced = true; }
+    fmtInputs.forEach((i) => { const hide = reiki && i.value !== 'in-person'; const lab = i.closest('label'); if (lab) lab.hidden = hide; i.disabled = hide; });
+    if (reiki) fmtInputs.find((i) => i.value === 'in-person')!.checked = true;
+    else if (formatForced) { formatForced = false; (fmtInputs.find((i) => i.value === rememberedFormat) ?? fmtInputs.find((i) => i.value === 'either'))!.checked = true; }
+    if (fmtHint) fmtHint.textContent = reiki ? 'Reiki is offered in person only, in Windsor, Ontario.' : svc === 'unsure' ? 'Reiki is offered in person only. EFT and tarot readings can be in person or virtual.' : 'EFT and tarot readings can be in person or virtual — Lise will confirm when she replies.';
+    const fe = errBox('format-err'); if (fe) fe.textContent = '';
+  };
+  form.addEventListener('change', (e) => { if ((e.target as HTMLInputElement).name === 'service') syncFormats(); });
+
+  syncFormats();
+  if (pf) fmtInputs.find((i) => i.value === pf && !i.disabled)?.click();
 
   /* ---------- validation (instant feedback; the server validates again) ---------- */
   const setErr = (el: HTMLElement | null, msg: string) => {
@@ -110,15 +133,17 @@ if (form) {
     if (kind === 'book') {
       const s = label(radio('service'));
       const f = label(radio('format'));
-      return { subject: `Appointment inquiry — ${s}${f && f !== 'No preference' ? ` (${f.toLowerCase()})` : ''}`,
-        lines: [['Name', val('name')], ['Email', val('email')], ['Phone', val('phone')], ['Service', s], ['Format', f], ['Preferred days / times', val('times')], ['Message', val('message')]] };
+      const t = label(radio('requestType'));
+      const short = radio('requestType')?.value === 'returning' ? 'Session request' : 'First-conversation request';
+      return { subject: `${short} — ${s}${f && f !== 'No preference' ? ` (${f.toLowerCase()})` : ''}`,
+        lines: [['Name', val('name')], ['Email', val('email')], ['Phone', val('phone')], ['Request type', t], ['Service', s], ['Format', f], ['Preferred days / times (evenings & weekends, Windsor time)', val('times')], ['Message', val('message')]] };
     }
     const topic = form.elements.namedItem('topic') as HTMLSelectElement;
     const t = topic.options[topic.selectedIndex].text;
     return { subject: `Website message — ${t}`, lines: [['Name', val('name')], ['Email', val('email')], ['Phone', val('phone')], ['Topic', t], ['Message', val('message')]] };
   };
   const payload = () => kind === 'book'
-    ? { kind, name: val('name'), email: val('email'), phone: val('phone'), service: radio('service')?.value ?? '', format: radio('format')?.value ?? 'either', times: val('times'), message: val('message'), consent: true }
+    ? { kind, name: val('name'), email: val('email'), phone: val('phone'), requestType: radio('requestType')?.value ?? '', service: radio('service')?.value ?? '', format: radio('format')?.value ?? 'either', times: val('times'), message: val('message'), consent: true }
     : { kind, name: val('name'), email: val('email'), phone: val('phone'), topic: val('topic'), message: val('message'), consent: true };
 
   /* ---------- states ---------- */
@@ -155,6 +180,8 @@ if (form) {
   };
   const showSuccess = (o: Extract<Outcome, { status: 'ok' }>) => {
     result.querySelector<HTMLElement>('[data-ref]')!.textContent = o.ref;
+    const rt = result.querySelector<HTMLElement>('[data-result-type]');
+    if (rt && kind === 'book') { rt.textContent = `Your request: ${label(radio('requestType'))} · ${label(radio('service'))} · ${label(radio('format'))}`; rt.hidden = false; }
     result.querySelector<HTMLElement>('[data-ack-email]')!.textContent = val('email');
     result.querySelector<HTMLElement>('[data-ack-yes]')!.hidden = !o.ack;
     result.querySelector<HTMLElement>('[data-ack-no]')!.hidden = o.ack;
@@ -204,6 +231,7 @@ if (form) {
   });
   result.querySelector('[data-again]')?.addEventListener('click', () => {
     form.reset();
+    formatForced = false; syncFormats();
     form.querySelectorAll('[aria-invalid="true"]').forEach((el) => el.setAttribute('aria-invalid', 'false'));
     result.classList.remove('is-shown');
     form.hidden = false;
