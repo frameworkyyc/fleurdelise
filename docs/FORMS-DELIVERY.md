@@ -31,7 +31,7 @@ Cloudflare Worker  worker/index.ts  ── only /api/* runs the Worker; everythi
 | `EMAIL_PROVIDER` | var | `wrangler.jsonc` | `mock` (sends nothing) | `resend` (adapter built; others are a ~20-line addition in `worker/email.ts`) |
 | `RESEND_API_KEY` | **secret** | `wrangler secret put` / dashboard | — | Resend API key (restricted "sending" key) |
 | `MAIL_FROM` | var | `wrangler.jsonc` | — | Verified sender, e.g. `Fleur de Lise Healing <hello@verified-domain>` |
-| `INQUIRY_TO` | var | `wrangler.jsonc` | `hello@fleurdelisehealing.ca` (**to be confirmed by Lise**; unused while mocking) | Lise's confirmed receiving address |
+| `INQUIRY_TO` | var | `wrangler.jsonc` | `hello@fleurdelisehealing.ca` (unused while mocking) | Lise's confirmed receiving address |
 | `INQUIRY_REPLY_TO` | var (optional) | `wrangler.jsonc` | — | Reply-To for the acknowledgement (defaults to `INQUIRY_TO`) |
 | `TURNSTILE_SECRET_KEY` | **secret** | staging: Cloudflare's public always-pass *test* secret in `wrangler.jsonc`; live: `wrangler secret put` | test secret | Real Turnstile secret key |
 | `PUBLIC_TURNSTILE_SITEKEY` | build variable (public) | Workers Builds → Settings → Variables (build), or shell | defaults to Cloudflare's always-pass *test* key (`1x00000000000000000000AA`) | Real Turnstile **site key** — a production build **fails** without it |
@@ -60,3 +60,28 @@ Cloudflare Worker  worker/index.ts  ── only /api/* runs the Worker; everythi
 - No copy of a submission is stored: if the email provider is down the visitor sees the failure state and fallback (nothing is silently lost, but nothing is queued). A KV/D1 outbox is a possible later addition.
 - In-Worker rate limiting is per isolate (best-effort); rely on Turnstile + an optional WAF rule.
 - Email deliverability depends on the verified sending domain (step 3).
+
+---
+
+## Business address, recipient / sender / Reply-To audit (Dec 2026)
+
+The public business address is **`hello@fleurdelisehealing.ca`** (`src/data/site.ts` → footer, header menu, contact, book, privacy, virtual-session, form fallbacks, JSON-LD `email` + `contactPoint`; `worker/config.ts` → emails). `fleurdelisehealing@gmail.com` is gone from the code. As of 2026-12-13 the `.ca` zone carries Google Workspace MX + SPF (`include:_spf.google.com`) + DKIM (`google._domainkey`), so the mailbox appears to exist — Lise should confirm she can receive at it.
+
+| Setting | Where | Purpose | Staging (mock) | Needed for real delivery |
+|---|---|---|---|---|
+| `INQUIRY_TO` | Worker var | **Recipient** of the notification to Lise | `hello@fleurdelisehealing.ca` (unused while mocking) | `hello@fleurdelisehealing.ca` (or another inbox Lise names) |
+| `MAIL_FROM` | Worker var | **Sender (From)** of both emails; must be on a Resend-verified domain | unset | e.g. `Fleur de Lise Healing <hello@fleurdelisehealing.ca>` — only after Resend shows the domain **Verified** |
+| Lise's notification **Reply-To** | code (`ownerEmail`) | always the **visitor's email**, so "Reply" answers the visitor | visitor | no change |
+| Visitor acknowledgement **To** | code (`ackEmail`) | always the **visitor** | visitor | no change |
+| Acknowledgement **Reply-To** and the "email us at …" line | `INQUIRY_REPLY_TO`, else the public `BUSINESS.email` | where the visitor's reply lands | `hello@…` | leave unset (defaults to the public address), or set explicitly to `hello@fleurdelisehealing.ca` |
+| `RESEND_API_KEY` | Worker **secret** | Resend "Sending access" key | none | set by the owner; never in chat or the repo |
+| `TURNSTILE_SECRET_KEY` + `PUBLIC_TURNSTILE_SITEKEY` | secret + build var | spam protection | Cloudflare test keys | real widget for `fleurdelisehealing.ca` |
+| `EMAIL_PROVIDER`, `ENVIRONMENT`, `PRIMARY_ORIGIN` | `wrangler.production.jsonc` | `resend` / `production` / `https://fleurdelisehealing.ca` | `mock` / `staging` / — | already in the production config |
+
+Note: the previous code used `INQUIRY_TO` as the visitor-facing reply address. It now defaults to the public business address, so a private forwarding inbox is never exposed to visitors.
+
+### Resend DNS note (the zone already has Google mail records)
+Verifying `fleurdelisehealing.ca` in Resend adds **`resend._domainkey` (TXT), `send` (MX) and `send` (TXT/SPF)**. These are on `send.`/`resend._domainkey` and **do not touch** the root MX or root SPF, so Google mail keeps working. Do **not** add a second root SPF record (a domain may have only one). Add `_dmarc` (TXT, e.g. `v=DMARC1; p=none; rua=mailto:hello@fleurdelisehealing.ca`) — none exists yet.
+
+### Test-mode wording
+A mock submission (`mode: "mock"`) now shows "Test submission received — nothing was sent", the test-mode note, and the real contact route. It never says "emailed", "has been sent" or "Lise has your request". The live wording is unchanged and is covered by `scripts/qa/e2e-production.cjs`.
