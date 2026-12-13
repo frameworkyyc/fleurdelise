@@ -31,7 +31,7 @@ Cloudflare Worker  worker/index.ts  ── only /api/* runs the Worker; everythi
 | `EMAIL_PROVIDER` | var | `wrangler.jsonc` | `mock` (sends nothing) | `resend` (adapter built; others are a ~20-line addition in `worker/email.ts`) |
 | `RESEND_API_KEY` | **secret** | `wrangler secret put` / dashboard | — | Resend API key (restricted "sending" key) |
 | `MAIL_FROM` | var | `wrangler.jsonc` | — | Verified sender, e.g. `Fleur de Lise Healing <hello@verified-domain>` |
-| `INQUIRY_TO` | var | `wrangler.jsonc` | `fleurdelisehealing@gmail.com` (**to be confirmed by Lise**; unused while mocking) | Lise's confirmed receiving address |
+| `INQUIRY_TO` | var | `wrangler.jsonc` | `hello@fleurdelisehealing.ca` (**to be confirmed by Lise**; unused while mocking) | Lise's confirmed receiving address |
 | `INQUIRY_REPLY_TO` | var (optional) | `wrangler.jsonc` | — | Reply-To for the acknowledgement (defaults to `INQUIRY_TO`) |
 | `TURNSTILE_SECRET_KEY` | **secret** | staging: Cloudflare's public always-pass *test* secret in `wrangler.jsonc`; live: `wrangler secret put` | test secret | Real Turnstile secret key |
 | `PUBLIC_TURNSTILE_SITEKEY` | build variable (public) | Workers Builds → Settings → Variables (build), or shell | defaults to Cloudflare's always-pass *test* key (`1x00000000000000000000AA`) | Real Turnstile **site key** — a production build **fails** without it |

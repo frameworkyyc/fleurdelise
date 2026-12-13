@@ -6,7 +6,7 @@ Method: code review (`src/components/InquiryForm.astro`, `src/scripts/forms.ts`,
 
 ## 1. How it works today
 - **There is no booking system.** `booking.provider = 'inquiry'` (`src/data/booking.ts`): "Book" buttons lead to `/book`, an **appointment-inquiry form** (service → in person/virtual → preferred times → name/email/phone → message → consent). Copy is honest: "Nothing is booked until Lise replies."
-- **Nothing is submitted to a server.** On submit, `forms.ts` builds a `mailto:` URL and sets `location.href` so the *visitor's own email app* opens with the message pre-filled to fleurdelisehealing@gmail.com. The visitor must then press Send themselves. The page also shows a "ready to send" screen with Copy / Open-email-again / Edit.
+- **Nothing is submitted to a server.** On submit, `forms.ts` builds a `mailto:` URL and sets `location.href` so the *visitor's own email app* opens with the message pre-filled to hello@fleurdelisehealing.ca. The visitor must then press Send themselves. The page also shows a "ready to send" screen with Copy / Open-email-again / Edit.
 - No confirmation email, no calendar, no reminders, no cancel/reschedule — all of it would be manual replies from Lise.
 - Contact form (`/contact`) works the same way; the topic "SIT — let me know when sessions open" is the only SIT waitlist (manual, by email).
 

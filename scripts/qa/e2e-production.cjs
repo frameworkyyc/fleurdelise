@@ -53,7 +53,7 @@ let ip = 40;
   const hB = await fetch(B + '/api/health'); check('B: configured Worker reports ready', hB.status === 200 && (await hB.json()).ready === true);
   ({ ctx, p } = await page(PORT)); await fill(p); await p.click('[data-submit]'); await p.waitForSelector('.result.is-shown', { timeout: 10000 });
   const res = (await p.$eval('[data-result]', (r) => r.innerText)).replace(/\s+/g, ' ');
-  check('B: success panel — not confirmed, reference shown, NO "Test mode" note', /not confirmed yet/i.test(res) && /FDL-[A-Z2-9]{6}/.test(res) && !/Test mode/i.test(res), res.slice(0, 140));
+  check('B: success panel — not confirmed, reference shown, NO "Test mode" note, live "emailed an acknowledgement" + "has been sent" wording', /not confirmed yet/i.test(res) && /emailed an acknowledgement/.test(res) && /has been sent/.test(await p.$eval('.result h2', (h) => h.textContent)) && /FDL-[A-Z2-9]{6}/.test(res) && !/Test mode/i.test(res), res.slice(0, 140));
   await new Promise((r) => setTimeout(r, 500));
   check('B: Resend stub received exactly 2 emails (Lise + visitor)', sent.length === 2, String(sent.length));
   const [own, ack] = sent;

@@ -72,7 +72,7 @@ for (const f of files) {
   }
   if (path === '/virtual-session' && /\bSIT\b|Subconscious/i.test(text)) fail(`${path}: the virtual guide must not mention SIT`);
   if (path === '/virtual-session' && !/Reiki[^.]{0,40}in person only/i.test(text)) fail(`${path}: the guide must state that Reiki is in person only`);
-  for (const mm of text.matchAll(/\$(\d+)(?:\s?CAD)?/g)) if (![75, 65, 70, 15, 13, 14].includes(Number(mm[1]))) fail(`${path}: unexpected dollar amount $${mm[1]} (only Lise's prices and deposits are allowed)`);
+  for (const mm of text.matchAll(/\$(\d+)(?:\s?CAD)?/g)) if (![80, 65, 75, 16, 13, 15].includes(Number(mm[1]))) fail(`${path}: unexpected dollar amount $${mm[1]} (only Lise's prices and deposits are allowed)`);
   const np = text.search(/nothing to prepare/i);
   if (np >= 0 && !/virtual/i.test(text.slice(Math.max(0, np - 160), np + 200))) fail(`${path}: "nothing to prepare" is not qualified for virtual sessions`);
 
@@ -114,7 +114,8 @@ if (!/Cache-Control:[^\n]*immutable/.test(headers)) fail('_headers: hashed /_ast
   const foreign = mode === 'production' ? ['frameworktools.ca', 'fleurdelisehealing.com'] : ['fleurdelisehealing.ca', 'fleurdelisehealing.com'];
   const all = [...files, join(dir, 'robots.txt'), join(dir, 'sitemap-0.xml'), join(dir, 'sitemap-index.xml')];
   for (const f of all) {
-    const t = await readFile(f, 'utf8').catch(() => '');
+    // The business email address (hello@fleurdelisehealing.ca) is a mailbox, not a page host, so it is allowed in every build.
+    const t = (await readFile(f, 'utf8').catch(() => '')).replaceAll('hello@fleurdelisehealing.ca', '');
     for (const h of foreign) if (t.includes(h)) fail(`${f.slice(dir.length)}: contains "${h}" (a ${mode} build must only reference ${own})`);
   }
 }

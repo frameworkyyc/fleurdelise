@@ -45,7 +45,7 @@ export const serviceContent: Record<ServiceContent['slug'], ServiceContent> = {
     eyebrow: 'Reiki', title: 'Reiki, gently',
     lead: 'A gentle practice many people find calming — offered alongside care from your doctor.',
     metaTitle: 'Reiki in Windsor, Ontario | Fleur de Lise Healing',
-    metaDescription: 'In-person Reiki in Windsor, Ontario with Lise Pinard-Wolf, a Certified Master Usui Reiki Practitioner — $75 CAD, 60 minutes. Gentle complementary support.',
+    metaDescription: 'In-person Reiki in Windsor, Ontario with Lise Pinard-Wolf, a Certified Master Usui Reiki Practitioner — $80 CAD, 60 minutes. Gentle complementary support.',
     overviewTitle: 'What is Reiki?',
     summary: 'Rest fully clothed on a massage table in dim light, with gentle aromatherapy and soothing sound. Light touch is optional.',
     overview: [
@@ -97,7 +97,7 @@ export const serviceContent: Record<ServiceContent['slug'], ServiceContent> = {
     eyebrow: 'Tarot', title: 'Tarot readings',
     lead: 'Card readings for reflection and perspective, in a calm and unhurried setting.',
     metaTitle: 'Tarot Readings in Windsor, Ontario | Fleur de Lise Healing',
-    metaDescription: 'Tarot for the Soul in Windsor, Ontario with Lise Pinard-Wolf, practicing tarot since 2003 — in person or virtual, $70 CAD. Reflective, intuitive readings.',
+    metaDescription: 'Tarot for the Soul in Windsor, Ontario with Lise Pinard-Wolf, practicing tarot since 2003 — in person or virtual, $75 CAD. Reflective, intuitive readings.',
     overviewTitle: 'What is a tarot reading?',
     overview: [
       'Tarot for the Soul is Lise’s intuitive, reflective approach to tarot — a way to look at a decision, a transition, or a time when you feel stuck. The cards become a starting point for reflection, perspective and conversation.',

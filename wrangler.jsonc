@@ -24,7 +24,7 @@
   "vars": {
     "ENVIRONMENT": "staging",
     "EMAIL_PROVIDER": "mock",
-    "INQUIRY_TO": "fleurdelisehealing@gmail.com", // Lise's designated address — to be CONFIRMED before real delivery is switched on
+    "INQUIRY_TO": "hello@fleurdelisehealing.ca", // Lise's business inbox (mock provider here, so nothing is sent from staging)
     // Cloudflare's published always-pass TEST secret (public, harmless). Replace with the real secret for live use.
     "TURNSTILE_SECRET_KEY": "1x0000000000000000000000000000000AA"
   }

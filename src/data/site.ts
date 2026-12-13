@@ -8,7 +8,7 @@ export const site = {
   owner: 'Lise Pinard-Wolf',
   url: (import.meta.env.PUBLIC_SITE_URL as string | undefined) || 'https://fleurdelisehealing.ca',
   tagline: ['Come as you are.', 'Bloom at your own pace.'],
-  email: 'fleurdelisehealing@gmail.com',
+  email: 'hello@fleurdelisehealing.ca',
   phone: '(226) 346-7206',
   phoneHref: 'tel:+12263467206',
   location: 'Windsor, Ontario',
@@ -17,7 +17,7 @@ export const site = {
 
   /** Fill in when supplied — footer/contact render links only when present. */
   social: {
-    instagram: undefined as string | undefined,
+    instagram: 'https://www.instagram.com/fleurdelisehealing/' as string | undefined,
     facebook: undefined as string | undefined,
   },
 

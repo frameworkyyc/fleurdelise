@@ -111,10 +111,16 @@ test('success (live provider): Lise gets the request with Reply-To=visitor; visi
   const [owner, ack] = mails;
   assert.deepEqual(owner.b.to, ['lise@example.com']); assert.equal(owner.b.reply_to, 'jane@example.com'); assert.match(owner.b.subject, /First-conversation request — Emotional Freedom Technique \(EFT\) \(virtual\) — Jane Doe/);
   assert.match(owner.b.text, /NOT confirmed/); assert.match(owner.b.text, new RegExp(j.ref)); assert.match(owner.b.text, /Tuesday evening/); assert.match(owner.b.text, /Request type: I’m new — request a first conversation/);
-  assert.deepEqual(ack.b.to, ['jane@example.com']); assert.equal(ack.b.reply_to, 'lise@example.com'); assert.match(ack.b.subject, /not yet confirmed/);
+  assert.deepEqual(ack.b.to, ['jane@example.com']); assert.equal(ack.b.reply_to, 'hello@fleurdelisehealing.ca'); assert.match(ack.b.text, /hello@fleurdelisehealing\.ca/); assert.ok(!ack.b.text.includes('lise@example.com')); assert.match(ack.b.subject, /not yet confirmed/);
   assert.match(ack.b.text, /NOT confirmed yet/); assert.match(ack.b.text, /Nothing is booked until Lise replies/); assert.match(ack.b.text, /Complementary wellness services/);
   assert.equal(owner.h.Authorization, 'Bearer re_SECRET_KEY_123');
   assert.ok(!JSON.stringify(j).includes('re_SECRET') && !JSON.stringify(j).includes('real-secret'));
+});
+test('INQUIRY_REPLY_TO overrides the visitor-facing reply address; INQUIRY_TO stays private', async () => {
+  const { f } = await run(book(), baseEnv({ INQUIRY_REPLY_TO: 'hello@fleurdelisehealing.ca', INQUIRY_TO: 'inbox@example.com' }));
+  const [owner, ack] = f.calls.filter((c) => c.url.includes('resend')).map((c) => JSON.parse(c.init.body));
+  assert.deepEqual(owner.to, ['inbox@example.com']); assert.equal(owner.reply_to, 'jane@example.com');
+  assert.deepEqual(ack.to, ['jane@example.com']); assert.equal(ack.reply_to, 'hello@fleurdelisehealing.ca'); assert.ok(!ack.text.includes('inbox@example.com'));
 });
 test('contact kind: acknowledgement does not talk about an appointment', async () => {
   const { j, f } = await run(contact());
@@ -160,7 +166,7 @@ test('worker routing: /api/inquiry -> handler, unknown /api -> 404, everything e
 });
 test('email facts match the site data', async () => {
   const site = await readFile(new URL('../src/data/site.ts', import.meta.url), 'utf8');
-  for (const v of [BUSINESS.name, BUSINESS.owner, BUSINESS.phone, BUSINESS.location, BUSINESS.disclaimer]) assert.ok(site.includes(v), `site.ts is missing "${v}"`);
+  for (const v of [BUSINESS.name, BUSINESS.owner, BUSINESS.email, BUSINESS.phone, BUSINESS.location, BUSINESS.disclaimer]) assert.ok(site.includes(v), `site.ts is missing "${v}"`);
 });
 
 /* ---------- production hardening ---------- */
@@ -256,7 +262,7 @@ test('virtual preparation link: only for requests that could be virtual EFT/taro
 });
 test('session facts: deposits are 20% of the supplied base prices', async () => {
   const f = await import('../src/lib/session-facts.ts');
-  assert.deepEqual([f.deposit('reiki'), f.deposit('eft'), f.deposit('tarot')], [15, 13, 14]);
-  assert.deepEqual([f.SESSION_FACTS.reiki.price, f.SESSION_FACTS.eft.price, f.SESSION_FACTS.tarot.price], [75, 65, 70]);
+  assert.deepEqual([f.deposit('reiki'), f.deposit('eft'), f.deposit('tarot')], [16, 13, 15]);
+  assert.deepEqual([f.SESSION_FACTS.reiki.price, f.SESSION_FACTS.eft.price, f.SESSION_FACTS.tarot.price], [80, 65, 75]);
   assert.deepEqual(f.allowedFormats('reiki'), ['in-person']); assert.deepEqual(f.allowedFormats('eft'), ['in-person', 'virtual']);
 });

@@ -123,17 +123,21 @@ import { AVAILABILITY } from '../lib/session-facts';
 </form>
 
 <div class="result" data-result role="status" data-kind={kind}>
-  <h2 tabindex="-1">{isBook ? 'Thank you — your request has been sent' : 'Thank you — your message has been sent'}</h2>
+  <h2 tabindex="-1" data-title data-live-title={isBook ? 'Thank you — your request has been sent' : 'Thank you — your message has been sent'} data-mock-title="Test submission received — nothing was sent">{isBook ? 'Thank you — your request has been sent' : 'Thank you — your message has been sent'}</h2>
+  <div data-live-only>
   {isBook ? (
     <p><strong>Your appointment is not confirmed yet.</strong> Lise has your request and will reply to confirm a time and format. Nothing is booked until you hear from her.</p>
   ) : (
     <p>Lise has your message and will reply when she can.</p>
   )}
+  </div>
   <p class="result-type" data-result-type hidden></p>
+  <div data-live-only>
   <p data-ack-yes hidden>We’ve emailed an acknowledgement to <strong data-ack-email></strong>. If it doesn’t arrive within a few minutes, please check your spam or junk folder.</p>
   <p data-ack-no hidden>We couldn’t send you an acknowledgement email, but Lise has your {isBook ? 'request' : 'message'}. Please keep your reference number below.</p>
+  </div>
   <p class="result-ref">Reference: <strong data-ref></strong></p>
-  <p class="result-mock" data-mock hidden><strong>Test mode:</strong> this is a test environment — no email was actually sent.</p>
+  <p class="result-mock" data-mock hidden><strong>Test mode:</strong> this is a test environment. No email was sent — not to Lise and not to you — and nothing has been received by Lise. To reach her, email the address below or call.</p>
   <p class="result-small">Need to change something? Email <a href={`mailto:${site.email}`}>{site.email}</a> or call <a href={site.phoneHref}>{site.phone}</a>.</p>
   <div class="actions">
     <a class="btn" href="/">Back to home</a>

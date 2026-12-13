@@ -37,7 +37,7 @@ export function ownerEmail(d: Inquiry, ref: string, env: Env): Mail {
 /** Automatic acknowledgement to the visitor. For appointment requests it states plainly that nothing is confirmed. */
 export function ackEmail(d: Inquiry, ref: string, env: Env, siteOrigin = ''): Mail {
   const book = d.kind === 'book';
-  const reply = env.INQUIRY_REPLY_TO || env.INQUIRY_TO!;
+  const reply = env.INQUIRY_REPLY_TO || BUSINESS.email;
   const kindWord = d.requestType === 'new' ? 'first-conversation request' : d.requestType === 'returning' ? 'session request' : 'appointment request';
   const lead = book
     ? `Thank you for your ${kindWord}.`

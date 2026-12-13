@@ -52,9 +52,9 @@ const TS_STUB = `window.turnstile={render:function(el,o){window.__ts={el:el,o:o}
   await fillBook(p);
   await p.click('[data-submit]'); await p.waitForSelector('.result.is-shown', { timeout: 8000 });
   const heading = await p.$eval('[data-result] h2', (h) => h.innerText); const res = await p.$eval('[data-result]', (r) => r.innerText.replace(/\s+/g, ' '));
-  check('book: success panel shown, form hidden', (await p.$eval('form[data-inquiry]', (f) => f.hidden)) === true && /Thank you — your request has been sent/.test(heading));
-  check('book: states appointment is NOT confirmed', /not confirmed yet/i.test(res) && /Nothing is booked until you hear from her/.test(res));
-  check('book: acknowledgement + reference + test-mode note shown', /jane@example\.com/.test(res) && /FDL-[A-Z2-9]{6}/.test(res) && /Test mode/.test(res), res.slice(0, 260));
+  check('book: success panel shown, form hidden', (await p.$eval('form[data-inquiry]', (f) => f.hidden)) === true && /Test submission received — nothing was sent/.test(heading) && !/has been sent/.test(heading));
+  check('book (mock): makes no booking/delivery claim — states nothing was sent and offers the real contact route', !/not confirmed yet|Lise has your|Nothing is booked until you hear/i.test(res) && /nothing has been received by Lise/.test(res));
+  check('book (mock): test-mode note, reference, and NO claim of delivery (no "emailed", "has been sent", "Lise has your")', /FDL-[A-Z2-9]{6}/.test(res) && /Test mode/.test(res) && /No email was sent/.test(res) && !/emailed an acknowledgement|has been sent|Lise has your|will reply to confirm/i.test(res) && /hello@fleurdelisehealing\.ca/.test(res), res.slice(0, 300));
   check('book: no mailto: navigation any more', mailtos.length === 0);
   check('book: exactly one API call', apiCalls.length === 1);
   const body = JSON.parse(apiCalls[0].postData()); check('book: payload has token and no honeypot content', body.token === 'good' && body.hp === '' && body.service === 'eft' && body.requestType === 'new' && body.format === 'virtual' && body.consent === true);
@@ -82,7 +82,7 @@ const TS_STUB = `window.turnstile={render:function(el,o){window.__ts={el:el,o:o}
   let nt = await noticeText(p);
   check('failure: clear message + fallback options', /couldn’t send your request/i.test(nt) && /Nothing has been lost/i.test(nt) && /Email Lise instead/i.test(nt) && /Call \(226\) 346-7206/i.test(nt), nt.slice(0, 200));
   const href = await p.$eval('[data-fallback-mail]', (a) => a.getAttribute('href')); const u = new URL(href);
-  check('failure: fallback mailto is prefilled for Lise', u.pathname === 'fleurdelisehealing@gmail.com' && /First-conversation request — Emotional Freedom Technique/.test(u.searchParams.get('subject')) && /Request type: I’m new/.test(u.searchParams.get('body')) && /Hello & welcome/.test(u.searchParams.get('body')));
+  check('failure: fallback mailto is prefilled for Lise', u.pathname === 'hello@fleurdelisehealing.ca' && /First-conversation request — Emotional Freedom Technique/.test(u.searchParams.get('subject')) && /Request type: I’m new/.test(u.searchParams.get('body')) && /Hello & welcome/.test(u.searchParams.get('body')));
   check('failure: form still visible with values kept and button re-enabled', (await p.inputValue('#message')).includes('Hello') && !(await p.$eval('[data-submit]', (b) => b.disabled)) && !(await p.$eval('form[data-inquiry]', (f) => f.hidden)));
   check('failure: notice is focused (announced to screen readers)', await p.evaluate(() => document.activeElement.hasAttribute('data-notice')));
   await shot(p, 'book-failure-desktop');
@@ -93,7 +93,7 @@ const TS_STUB = `window.turnstile={render:function(el,o){window.__ts={el:el,o:o}
   // 5. acknowledgement failure
   ({ ctx, p } = await mk()); await p.goto(B + '/book', { waitUntil: 'networkidle' });
   await fillBook(p, { name: '[test-ack-fail]' }); await p.click('[data-submit]'); await p.waitForSelector('.result.is-shown', { timeout: 8000 });
-  check('ack failure: success shown, honest note that no acknowledgement email was sent', (await p.$eval('[data-ack-no]', (e) => !e.hidden)) && (await p.$eval('[data-ack-yes]', (e) => e.hidden)));
+  check('ack failure (mock): no "emailed" claim and no "Lise has your" claim; test-mode note shown', (await p.$eval('[data-ack-no]', (e) => e.offsetParent === null)) && (await p.$eval('[data-ack-yes]', (e) => e.offsetParent === null)) && (await p.$eval('[data-mock]', (e) => !e.hidden)));
   await ctx.close();
 
   // 6. Turnstile verification fails, then passes
@@ -130,7 +130,7 @@ const TS_STUB = `window.turnstile={render:function(el,o){window.__ts={el:el,o:o}
   await p.fill('#name', 'Sam'); await p.fill('#email', 'sam@example.com'); await p.check('input[name=consent]', { force: true });
   await p.click('[data-submit]'); await p.waitForSelector('.result.is-shown', { timeout: 8000 });
   const cr = await p.$eval('[data-result]', (r) => r.innerText.replace(/\s+/g, ' '));
-  check('contact: success panel (message wording, no appointment claims)', /your message has been sent/.test(cr) && !/appointment/i.test(cr));
+  check('contact: success panel (message wording, no appointment claims)', /Test submission received/.test(cr) && !/has been sent|appointment/i.test(cr));
   await ctx.close();
 
   // 11. rate limit via the API (6th request in window)
@@ -184,7 +184,7 @@ const TS_STUB = `window.turnstile={render:function(el,o){window.__ts={el:el,o:o}
   await p.check('input[name=requestType][value=returning]', { force: true }); await fillBook(p, { service: 'tarot', format: 'in-person' });
   await p.click('[data-submit]'); await p.waitForSelector('.result.is-shown', { timeout: 8000 });
   const sent2 = JSON.parse(apiCalls[0].postData()); const rtxt = await p.$eval('[data-result]', (r) => r.innerText.replace(/\s+/g, ' '));
-  check('returning: payload + success state carry the request type, no booking or payment implied', sent2.requestType === 'returning' && sent2.service === 'tarot' && /I’m returning — request a session · Tarot reading · In person/.test(rtxt) && /not confirmed yet/i.test(rtxt) && !/payment (received|taken)|\$\d/i.test(rtxt), rtxt.slice(0, 200));
+  check('returning: payload + success state carry the request type, no booking or payment implied', sent2.requestType === 'returning' && sent2.service === 'tarot' && /I’m returning — request a session · Tarot reading · In person/.test(rtxt) && /nothing was sent/i.test(rtxt) && !/payment (received|taken)|\$\d/i.test(rtxt), rtxt.slice(0, 200));
   await ctx.close();
   for (const [url, svc, typ, fmt] of [['/book?service=reiki', 'reiki', 'new', 'in-person'], ['/book?service=eft&type=returning&format=virtual', 'eft', 'returning', 'virtual'], ['/book?type=returning', null, 'returning', 'either'], ['/book?service=reiki&format=virtual', 'reiki', 'new', 'in-person']]) {
     ({ ctx, p } = await mk()); await p.goto(B + url, { waitUntil: 'networkidle' });
@@ -220,11 +220,11 @@ const TS_STUB = `window.turnstile={render:function(el,o){window.__ts={el:el,o:o}
   await p.goto(B + '/virtual-session', { waitUntil: 'networkidle' }); const guide = (await p.$eval('main', (m) => m.innerText)).replace(/\s+/g, ' ');
   check('virtual guide covers Zoom link, camera, quiet space, charging, water/tissues/pen & paper, optional crystal; EFT and tarot only', ['Zoom link', 'camera on', 'quiet', 'charge', 'water', 'tissues', 'pen and paper', 'crystal'].every((t) => new RegExp(t, 'i').test(guide)) && /Reiki is offered in person only/.test(guide) && !/\bSIT\b|Subconscious/i.test(guide));
   const priceText = {}; for (const u of ['/services/reiki', '/services/eft', '/services/tarot', '/services']) { await p.goto(B + u, { waitUntil: 'networkidle' }); priceText[u] = (await p.$eval('main', (m) => m.innerText)).replace(/\s+/g, ' '); }
-  check('session details: Reiki $75 · 60 minutes · in person only · $15 deposit', /\$75 CAD/.test(priceText['/services/reiki']) && /60 minutes/.test(priceText['/services/reiki']) && /In person only/.test(priceText['/services/reiki']) && /\$15 CAD \(20% of \$75 CAD\)/.test(priceText['/services/reiki']));
+  check('session details: Reiki $80 · 60 minutes · in person only · $16 deposit', /\$80 CAD/.test(priceText['/services/reiki']) && /60 minutes/.test(priceText['/services/reiki']) && /In person only/.test(priceText['/services/reiki']) && /\$16 CAD \(20% of \$80 CAD\)/.test(priceText['/services/reiki']));
   check('session details: EFT $65 · 60 minutes · in person or virtual · $13 deposit', /\$65 CAD/.test(priceText['/services/eft']) && /60 minutes/.test(priceText['/services/eft']) && /In person or virtual/.test(priceText['/services/eft']) && /\$13 CAD \(20% of \$65 CAD\)/.test(priceText['/services/eft']));
-  check('session details: Tarot $70 · 40–60 minutes (full hour reserved) · in person or virtual · $14 deposit · "Tarot for the Soul" · no "78 cards"', /\$70 CAD/.test(priceText['/services/tarot']) && /40–60 minutes/.test(priceText['/services/tarot']) && /full hour/i.test(priceText['/services/tarot']) && /\$14 CAD \(20% of \$70 CAD\)/.test(priceText['/services/tarot']) && /Tarot for the Soul/.test(priceText['/services/tarot']) && !/78/.test(priceText['/services/tarot']));
+  check('session details: Tarot $75 · 40–60 minutes (full hour reserved) · in person or virtual · $15 deposit · "Tarot for the Soul" · no "78 cards"', /\$75 CAD/.test(priceText['/services/tarot']) && /40–60 minutes/.test(priceText['/services/tarot']) && /full hour/i.test(priceText['/services/tarot']) && /\$15 CAD \(20% of \$75 CAD\)/.test(priceText['/services/tarot']) && /Tarot for the Soul/.test(priceText['/services/tarot']) && !/78/.test(priceText['/services/tarot']));
   check('deposit terms staged: 20%, secure link, non-refundable < 48 hours; no payment taken by the request', /secure link/.test(priceText['/services/eft']) && /non-refundable/.test(priceText['/services/eft']) && /48 hours/.test(priceText['/services/eft']) && /doesn’t involve payment/.test(priceText['/services/eft']));
-  check('/services: heading, explicit lead, per-service expectation + price line', /Find the support that feels right for you\./.test(priceText['/services']) && /Reiki is offered in person in Windsor, Ontario\. EFT and tarot readings are available in person or virtually\./.test(priceText['/services']) && /60 MIN · \$75 CAD · IN PERSON ONLY/i.test(priceText['/services']));
+  check('/services: heading, explicit lead, per-service expectation + price line', /Find the support that feels right for you\./.test(priceText['/services']) && /Reiki is offered in person in Windsor, Ontario\. EFT and tarot readings are available in person or virtually\./.test(priceText['/services']) && /60 MIN · \$80 CAD · IN PERSON ONLY/i.test(priceText['/services']));
   await p.goto(B + '/', { waitUntil: 'networkidle' }); const home = (await p.$eval('main', (m) => m.innerText)).replace(/\s+/g, ' ');
   check('home: tagline kept; Meet Lise reads "Certified Master Usui Reiki Practitioner since 2023 · Tarot since 2003"', /Come as you are\./.test(home) && /Bloom at your own pace\./.test(home) && /Certified Master Usui Reiki Practitioner since 2023\s*·\s*Tarot since 2003/.test(home));
   await p.goto(B + '/about', { waitUntil: 'networkidle' }); check('about: LGBTQ+ welcome line present in the welcoming-space section', /LGBTQ\+ clients are welcome and affirmed here\./.test((await p.$eval('#wel-h', (h) => h.closest('section').innerText)).replace(/\s+/g, ' ')));

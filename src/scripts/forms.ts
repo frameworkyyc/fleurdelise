@@ -185,7 +185,13 @@ if (form) {
     result.querySelector<HTMLElement>('[data-ack-email]')!.textContent = val('email');
     result.querySelector<HTMLElement>('[data-ack-yes]')!.hidden = !o.ack;
     result.querySelector<HTMLElement>('[data-ack-no]')!.hidden = o.ack;
-    result.querySelector<HTMLElement>('[data-mock]')!.hidden = o.mode !== 'mock';
+    const isMock = o.mode === 'mock';
+    result.querySelector<HTMLElement>('[data-mock]')!.hidden = !isMock;
+    // A mock submission never claims delivery: hide every "sent / emailed / Lise has it" statement.
+    result.querySelectorAll<HTMLElement>('[data-live-only]').forEach((el) => { el.hidden = isMock; });
+    if (isMock) { result.querySelectorAll<HTMLElement>('[data-ack-yes],[data-ack-no]').forEach((el) => { el.hidden = true; }); }
+    const title = result.querySelector<HTMLElement>('[data-title]')!;
+    title.textContent = (isMock ? title.dataset.mockTitle : title.dataset.liveTitle) ?? title.textContent;
     hideNotice();
     form.hidden = true;
     result.classList.add('is-shown');
